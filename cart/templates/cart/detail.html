@@ -89,6 +89,11 @@
           <p class="text-secondary small mb-0">
             Shipping and payment are calculated during checkout. Prices reflect the current catalog.
           </p>
+          {% if not unavailable_items %}
+            <a class="btn btn-dark rounded-pill px-4 w-100 mt-4" href="{% url 'orders:checkout' %}">
+              Continue to checkout
+            </a>
+          {% endif %}
         </div>
       </aside>
     </div>

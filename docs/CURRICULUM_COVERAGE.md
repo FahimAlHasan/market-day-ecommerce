@@ -15,11 +15,11 @@ Update this checklist when a concept is implemented and tested.
 - [x] Product/category models, database constraints, ORM filtering, search, sorting, and pagination
 - [x] Staff catalog administration and image uploads with type/size validation
 - [x] Django sessions, POST forms, and server-side cart price/stock validation
+- [x] Atomic transactions, row locking, immutable order snapshots, and owner-scoped order access
 
 ## Planned
 
-- [ ] Customer order authorization
 - [ ] JavaScript and Fetch API for asynchronous cart updates
-- [ ] Atomic checkout, inventory updates, and transaction tests
+- [ ] Payment records, callback verification, and refund workflow
 - [ ] Django REST Framework and selected React interfaces
 - [ ] CI, deployment, and production operations

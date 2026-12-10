@@ -1,0 +1,324 @@
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.models import Address
+from cart.cart import CART_SESSION_KEY
+from catalog.models import Category, Product
+
+from .models import Order, OrderItem
+
+User = get_user_model()
+
+
+class CheckoutAndOrderTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="shopper@example.com",
+            username="shopper",
+            password="A-strong-password-123!",
+        )
+        self.other_user = User.objects.create_user(
+            email="other@example.com",
+            username="other",
+            password="A-strong-password-123!",
+        )
+        self.address = self.create_address(self.user)
+        self.other_address = self.create_address(
+            self.other_user,
+            recipient_name="Other Customer",
+            address_line_1="99 Other Road",
+        )
+        category = Category.objects.create(name="Checkout goods")
+        self.product = Product.objects.create(
+            category=category,
+            name="Woven Basket",
+            sku="BASKET-001",
+            description="A woven storage basket.",
+            price=Decimal("25.50"),
+            stock=6,
+        )
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse("cart:add", args=[self.product.pk]),
+            {"quantity": "2"},
+        )
+
+    @staticmethod
+    def create_address(user, **overrides):
+        fields = {
+            "recipient_name": "Sam Shopper",
+            "phone_number": "+880 1712-345678",
+            "address_line_1": "12 Market Road",
+            "address_line_2": "Apartment 3",
+            "city": "Dhaka",
+            "region": "Dhaka",
+            "postal_code": "1205",
+            "country": "Bangladesh",
+            **overrides,
+        }
+        return Address.objects.create(user=user, **fields)
+
+    def get_checkout_token(self):
+        response = self.client.get(reverse("orders:checkout"))
+        self.assertEqual(response.status_code, 200)
+        return response.context["form"].initial["checkout_token"]
+
+    def submit_checkout(self, token, address=None):
+        return self.client.post(
+            reverse("orders:checkout"),
+            {
+                "address": (address or self.address).pk,
+                "checkout_token": token,
+            },
+        )
+
+    def test_checkout_requires_authentication(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("orders:checkout"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={reverse('orders:checkout')}",
+        )
+
+    def test_checkout_redirects_to_cart_when_empty(self):
+        self.client.post(reverse("cart:remove", args=[self.product.pk]))
+
+        response = self.client.get(reverse("orders:checkout"))
+
+        self.assertRedirects(response, reverse("cart:detail"))
+
+    def test_checkout_requires_a_saved_address(self):
+        self.address.delete()
+
+        response = self.client.get(reverse("orders:checkout"))
+
+        self.assertRedirects(response, reverse("accounts:address_create"))
+
+    def test_checkout_rejects_another_customers_address(self):
+        token = self.get_checkout_token()
+
+        response = self.submit_checkout(token, self.other_address)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("address", response.context["form"].errors)
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    def test_order_placement_snapshots_data_and_decrements_stock(self):
+        token = self.get_checkout_token()
+        response = self.submit_checkout(token)
+
+        order = Order.objects.get(user=self.user)
+        line = order.items.get()
+        self.product.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse("orders:detail", args=[order.order_number]),
+        )
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(order.recipient_name, "Sam Shopper")
+        self.assertEqual(order.address_line_1, "12 Market Road")
+        self.assertEqual(line.product_name, "Woven Basket")
+        self.assertEqual(line.sku, "BASKET-001")
+        self.assertEqual(line.unit_price, Decimal("25.50"))
+        self.assertEqual(line.quantity, 2)
+        self.assertEqual(order.total, Decimal("51.00"))
+        self.assertEqual(self.product.stock, 4)
+        self.assertEqual(self.client.session.get(CART_SESSION_KEY), None)
+
+    def test_order_uses_database_price_not_submitted_price(self):
+        token = self.get_checkout_token()
+        response = self.client.post(
+            reverse("orders:checkout"),
+            {
+                "address": self.address.pk,
+                "checkout_token": token,
+                "price": "0.01",
+                "total": "0.02",
+            },
+        )
+
+        order = Order.objects.get(user=self.user)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(order.total, Decimal("51.00"))
+
+    def test_stock_is_revalidated_and_cart_is_preserved_when_unavailable(self):
+        token = self.get_checkout_token()
+        self.product.stock = 1
+        self.product.save(update_fields=("stock",))
+
+        response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Some cart items are unavailable.")
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(
+            self.client.session[CART_SESSION_KEY], {str(self.product.pk): 2}
+        )
+
+    def test_product_deactivation_during_checkout_prevents_order(self):
+        token = self.get_checkout_token()
+        self.product.is_active = False
+        self.product.save(update_fields=("is_active",))
+
+        response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Some cart items are unavailable.")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_repeated_checkout_submission_returns_same_order(self):
+        token = self.get_checkout_token()
+        first_response = self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+
+        second_response = self.submit_checkout(token)
+
+        self.assertRedirects(
+            first_response,
+            reverse("orders:detail", args=[order.order_number]),
+        )
+        self.assertRedirects(
+            second_response,
+            reverse("orders:detail", args=[order.order_number]),
+        )
+        self.assertEqual(Order.objects.count(), 1)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+
+    def test_cart_change_invalidates_old_checkout_token(self):
+        token = self.get_checkout_token()
+        self.client.post(
+            reverse("cart:update", args=[self.product.pk]),
+            {"quantity": "3"},
+        )
+
+        response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your cart or product prices changed.")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_price_change_requires_checkout_review(self):
+        token = self.get_checkout_token()
+        self.product.price = Decimal("30.00")
+        self.product.save(update_fields=("price",))
+
+        response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "product prices changed")
+        self.assertContains(response, "৳60.00")
+        self.assertNotContains(response, f'value="{token}"')
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    def test_order_address_snapshot_survives_address_edit(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+
+        self.address.address_line_1 = "Updated Market Road"
+        self.address.save(update_fields=("address_line_1",))
+        order.refresh_from_db()
+
+        self.assertEqual(order.address_line_1, "12 Market Road")
+
+    def test_order_product_snapshot_survives_catalog_edit(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order_item = OrderItem.objects.get(order__user=self.user)
+
+        self.product.name = "Renamed Basket"
+        self.product.price = Decimal("40.00")
+        self.product.save(update_fields=("name", "price"))
+        order_item.refresh_from_db()
+
+        self.assertEqual(order_item.product_name, "Woven Basket")
+        self.assertEqual(order_item.unit_price, Decimal("25.50"))
+        self.assertEqual(order_item.line_total, Decimal("51.00"))
+
+    def test_order_history_and_details_are_private_to_the_owner(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+
+        self.client.force_login(self.other_user)
+        response = self.client.get(reverse("orders:detail", args=[order.order_number]))
+        history_response = self.client.get(reverse("orders:list"))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertNotContains(history_response, order.order_number)
+
+    def test_guest_must_sign_in_to_see_order_history(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("orders:list"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={reverse('orders:list')}",
+        )
+
+    def test_pending_order_cancellation_restores_stock_once(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+        cancel_url = reverse("orders:cancel", args=[order.order_number])
+
+        first_response = self.client.post(cancel_url)
+        second_response = self.client.post(cancel_url, follow=True)
+
+        self.assertRedirects(
+            first_response,
+            reverse("orders:detail", args=[order.order_number]),
+        )
+        self.assertContains(second_response, "Only pending orders can be cancelled.")
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(self.product.stock, 6)
+
+    def test_non_pending_order_cannot_be_cancelled(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+        order.status = Order.Status.SHIPPED
+        order.save(update_fields=("status",))
+
+        response = self.client.post(
+            reverse("orders:cancel", args=[order.order_number]),
+            follow=True,
+        )
+
+        self.assertContains(response, "Only pending orders can be cancelled.")
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+
+    def test_cancellation_requires_post(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+
+        response = self.client.get(reverse("orders:cancel", args=[order.order_number]))
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_customer_cannot_cancel_another_customers_order(self):
+        token = self.get_checkout_token()
+        self.submit_checkout(token)
+        order = Order.objects.get(user=self.user)
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(reverse("orders:cancel", args=[order.order_number]))
+
+        self.assertEqual(response.status_code, 404)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)

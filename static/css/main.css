@@ -12042,6 +12042,38 @@ body {
   width: 5rem;
 }
 
+.checkout-panel,
+.order-card {
+  border: 1px solid #edf0e9;
+  background: #fff;
+}
+
+.status-badge {
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}
+
+.status-pending {
+  color: #775c12;
+  background: #f7edc9;
+}
+
+.status-paid,
+.status-delivered {
+  color: #28613d;
+  background: #dceee2;
+}
+
+.status-shipped {
+  color: #315a7d;
+  background: #e0edf7;
+}
+
+.status-cancelled {
+  color: #7a4141;
+  background: #f4e3e3;
+}
+
 .site-footer {
   border-top: 1px solid #edf0e9;
 }

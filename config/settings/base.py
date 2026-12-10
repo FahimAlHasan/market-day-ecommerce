@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "accounts.apps.AccountsConfig",
     "catalog.apps.CatalogConfig",
     "cart.apps.CartConfig",
+    "orders.apps.OrdersConfig",
     "core.apps.CoreConfig",
 ]
 

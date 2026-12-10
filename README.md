@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, and a session-based shopping cart are implemented; checkout and payment features are still in progress.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, and checkout/order management are implemented; payment processing is still in progress.
 
 ## Technology
 
@@ -39,7 +39,14 @@ The local development settings use SQLite and a development-only key by default.
 - Add available products from the catalog or product detail page; view the session-persistent cart at `/cart/`.
 - Change quantities or remove items. The server validates quantities against current stock on every add/update.
 - Cart state stores only product IDs and quantities. Prices and totals are recalculated from the database, and adding items does not reserve inventory.
-- Checkout, inventory reservation, and order placement are separate upcoming features.
+
+## Checkout and orders
+
+- Signed-in customers place orders using a saved shipping address; checkout revalidates current stock and prices.
+- Order creation locks inventory rows and atomically creates the order and item snapshots while decrementing stock.
+- Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
+- Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
+- Duplicate checkout submissions use an idempotency token. Payment processing, refunds, and post-payment state transitions are planned separately.
 
 ## Docker development
 
@@ -59,6 +66,7 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 - `accounts/`: custom user model, authentication, profile, and address flows
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
+- `orders/`: checkout, atomic order creation, order history, and cancellation
 - `core/`: foundation-level pages
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
@@ -75,8 +83,8 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 - [x] Shipping address CRUD with customer ownership and default selection
 - [x] Product catalog, image validation, search, filters, sorting, and pagination
 - [x] Session-persistent cart with quantity and stock validation
-- [ ] Cart and checkout
-- [ ] Orders and payment
+- [x] Checkout, order snapshots, inventory updates, and customer order history
+- [ ] Payment processing and refunds
 - [ ] Wishlist and reviews
 - [ ] Administration and deployment
 

@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from catalog.models import Product
 
 CART_SESSION_KEY = "cart"
+CHECKOUT_TOKEN_SESSION_KEY = "checkout_token"
+CHECKOUT_CART_SESSION_KEY = "checkout_cart_snapshot"
 
 
 class Cart:
@@ -17,6 +19,8 @@ class Cart:
 
     def _save(self):
         self.session[CART_SESSION_KEY] = self._items
+        self.session.pop(CHECKOUT_TOKEN_SESSION_KEY, None)
+        self.session.pop(CHECKOUT_CART_SESSION_KEY, None)
         self.session.modified = True
 
     @staticmethod
@@ -44,6 +48,11 @@ class Cart:
     def remove(self, product):
         self._items.pop(str(product.pk), None)
         self._save()
+
+    def clear(self):
+        self._items = {}
+        self.session.pop(CART_SESSION_KEY, None)
+        self.session.modified = True
 
     def contains(self, product_id):
         return str(product_id) in self._items

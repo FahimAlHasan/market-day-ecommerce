@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Your orders | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="orders-heading">
+  <p class="eyebrow mb-2">Your account</p>
+  <h1 id="orders-heading" class="display-5 fw-semibold mb-4">Order history</h1>
+  {% if orders %}
+    <div class="d-flex flex-column gap-3">
+      {% for order in orders %}
+        <article class="order-card rounded-4 p-4">
+          <div class="d-flex flex-column flex-sm-row justify-content-between gap-3">
+            <div>
+              <p class="text-secondary small mb-1">Order {{ order.order_number }}</p>
+              <h2 class="h5 fw-semibold mb-1">
+                <a class="text-reset text-decoration-none" href="{% url 'orders:detail' order.order_number %}">
+                  {{ order.items.count }} item{{ order.items.count|pluralize }}
+                </a>
+              </h2>
+              <p class="text-secondary mb-0">{{ order.created_at|date:"N j, Y, P" }}</p>
+            </div>
+            <div class="text-sm-end">
+              <span class="badge rounded-pill status-badge status-{{ order.status }}">{{ order.get_status_display }}</span>
+              <p class="product-price mt-2 mb-0">৳{{ order.total }}</p>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="catalog-empty rounded-4 p-4 p-lg-5 text-center">
+      <h2 class="h4 fw-semibold mb-2">No orders just yet</h2>
+      <p class="text-secondary mb-4">When you place an order, it will appear here.</p>
+      <a class="btn btn-dark rounded-pill px-4" href="{% url 'catalog:product_list' %}">Browse the collection</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
