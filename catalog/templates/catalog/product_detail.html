@@ -24,6 +24,23 @@
     <div class="product-description mb-4">{{ product.description|linebreaks }}</div>
     {% if product.is_in_stock %}
       <p class="stock-label mb-4">In stock</p>
+      <form method="post" action="{% url 'cart:add' product.pk %}" class="cart-add-form mb-4">
+        {% csrf_token %}
+        <label for="quantity" class="form-label">Quantity</label>
+        <div class="d-flex gap-2">
+          <input
+            class="form-control cart-quantity-input"
+            id="quantity"
+            name="quantity"
+            type="number"
+            value="1"
+            min="1"
+            max="{{ product.stock }}"
+            required
+          >
+          <button class="btn btn-dark rounded-pill px-4" type="submit">Add to cart</button>
+        </div>
+      </form>
     {% else %}
       <p class="stock-label stock-label-muted mb-4">Currently sold out</p>
     {% endif %}

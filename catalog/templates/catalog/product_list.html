@@ -69,6 +69,13 @@
                 <p class="product-price mb-2">৳{{ product.price }}</p>
                 {% if product.is_in_stock %}
                   <span class="stock-label">In stock</span>
+                  <form method="post" action="{% url 'cart:add' product.pk %}" class="mt-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="quantity" value="1">
+                    <button class="btn btn-outline-dark btn-sm rounded-pill px-3" type="submit">
+                      Add to cart
+                    </button>
+                  </form>
                 {% else %}
                   <span class="stock-label stock-label-muted">Sold out</span>
                 {% endif %}

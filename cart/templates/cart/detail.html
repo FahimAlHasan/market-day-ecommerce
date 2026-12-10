@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Your cart | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="cart-heading">
+  <p class="eyebrow mb-2">Your selection</p>
+  <h1 id="cart-heading" class="display-5 fw-semibold mb-4">Shopping cart</h1>
+
+  {% if items %}
+    {% if unavailable_items %}
+      <div class="alert alert-warning" role="status">
+        Some items are unavailable or exceed current stock. Update or remove them before checkout.
+      </div>
+    {% endif %}
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-8">
+        <div class="d-flex flex-column gap-3">
+          {% for item in items %}
+            <article class="cart-item rounded-4 p-3 p-md-4">
+              <div class="row align-items-center g-3">
+                <div class="col-4 col-md-3">
+                  {% if item.product.image %}
+                    <img class="cart-image rounded-3" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
+                  {% else %}
+                    <div class="cart-image cart-image-placeholder rounded-3" aria-hidden="true">Market Day</div>
+                  {% endif %}
+                </div>
+                <div class="col-8 col-md-9">
+                  <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+                    <div>
+                      <p class="eyebrow mb-1">{{ item.product.category.name }}</p>
+                      <h2 class="h5 fw-semibold mb-1">
+                        <a class="text-decoration-none text-reset" href="{% url 'catalog:product_detail' item.product.slug %}">
+                          {{ item.product.name }}
+                        </a>
+                      </h2>
+                      <p class="text-secondary small mb-2">৳{{ item.unit_price }} each</p>
+                      {% if not item.is_available %}
+                        <p class="text-danger small mb-0">
+                          {% if not item.product.is_active or not item.product.category.is_active %}
+                            This product is no longer available.
+                          {% elif item.product.stock == 0 %}
+                            This item is sold out.
+                          {% else %}
+                            Only {{ item.product.stock }} in stock.
+                          {% endif %}
+                        </p>
+                      {% endif %}
+                    </div>
+                    <div class="text-md-end">
+                      <p class="product-price mb-2">৳{{ item.subtotal }}</p>
+                      <div class="d-flex align-items-center gap-3">
+                        <form method="post" action="{% url 'cart:update' item.product.pk %}" class="cart-update-form">
+                          {% csrf_token %}
+                          <label class="visually-hidden" for="quantity-{{ item.product.pk }}">Quantity for {{ item.product.name }}</label>
+                          <input
+                            class="form-control form-control-sm cart-quantity-input"
+                            id="quantity-{{ item.product.pk }}"
+                            name="quantity"
+                            type="number"
+                            min="1"
+                            max="999"
+                            value="{{ item.quantity }}"
+                            required
+                          >
+                          <button class="btn btn-link btn-sm px-0 mt-1" type="submit">Update</button>
+                        </form>
+                        <form method="post" action="{% url 'cart:remove' item.product.pk %}">
+                          {% csrf_token %}
+                          <button class="btn btn-link btn-sm text-danger px-0" type="submit">Remove</button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </div>
+      <aside class="col-lg-4">
+        <div class="cart-summary rounded-4 p-4">
+          <h2 class="h5 fw-semibold mb-3">Order summary</h2>
+          <div class="d-flex justify-content-between mb-3">
+            <span>Subtotal</span>
+            <strong>৳{{ total }}</strong>
+          </div>
+          <p class="text-secondary small mb-0">
+            Shipping and payment are calculated during checkout. Prices reflect the current catalog.
+          </p>
+        </div>
+      </aside>
+    </div>
+  {% else %}
+    <div class="catalog-empty rounded-4 p-4 p-lg-5 text-center">
+      <h2 class="h4 fw-semibold mb-2">Your cart is waiting for something lovely</h2>
+      <p class="text-secondary mb-4">Browse the collection and add a favorite.</p>
+      <a class="btn btn-dark rounded-pill px-4" href="{% url 'catalog:product_list' %}">
+        Browse the collection
+      </a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

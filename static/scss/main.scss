@@ -184,6 +184,32 @@ body {
   object-fit: cover;
 }
 
+.cart-item,
+.cart-summary {
+  border: 1px solid #edf0e9;
+  background: #fff;
+}
+
+.cart-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.cart-image-placeholder {
+  display: grid;
+  place-items: center;
+  color: $muted-ink;
+  background: $sage;
+  font-family: Georgia, serif;
+  font-size: 0.9rem;
+}
+
+.cart-quantity-input {
+  width: 5rem;
+}
+
 .site-footer {
   border-top: 1px solid #edf0e9;
 }

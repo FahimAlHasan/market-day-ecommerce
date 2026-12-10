@@ -17,6 +17,7 @@
       </a>
       <div class="ms-auto d-flex align-items-center gap-3">
         <a class="nav-link" href="{% url 'core:home' %}#collection">Discover</a>
+        <a class="nav-link" href="{% url 'cart:detail' %}">Cart</a>
         {% if user.is_authenticated %}
           <a class="nav-link" href="{% url 'accounts:account' %}">My account</a>
           <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
