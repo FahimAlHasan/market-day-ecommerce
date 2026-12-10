@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Django and local configuration
+.env
+.env.*
+!.env.example
+db.sqlite3
+media/
+staticfiles/
+
+# Frontend dependencies and generated output
+node_modules/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

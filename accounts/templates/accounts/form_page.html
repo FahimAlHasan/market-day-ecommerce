@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | Market Day{% endblock %}
+
+{% block content %}
+<section class="account-panel mx-auto" aria-labelledby="form-heading">
+  <p class="eyebrow mb-2">Your market day account</p>
+  <h1 id="form-heading" class="h2 fw-semibold mb-4">{{ heading }}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    {% for field in form %}
+      <div class="mb-3">
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="btn btn-dark rounded-pill px-4 mt-2" type="submit">
+      {{ submit_label|default:"Continue" }}
+    </button>
+  </form>
+  {% if request.resolver_match.url_name == "login" %}
+    <p class="mt-4 mb-0"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
+    <p class="mt-2 mb-0 text-secondary">New here? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+  {% elif request.resolver_match.url_name == "register" %}
+    <p class="mt-4 mb-0 text-secondary">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+  {% endif %}
+</section>
+{% endblock %}

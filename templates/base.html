@@ -1,0 +1,51 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Thoughtful finds for everyday living.">
+  <title>{% block title %}Market Day{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <nav class="navbar navbar-expand-md container py-3" aria-label="Main navigation">
+      <a class="navbar-brand fw-bold" href="{% url 'core:home' %}">
+        <span class="brand-mark" aria-hidden="true">m</span> market day
+      </a>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <a class="nav-link" href="{% url 'core:home' %}#collection">Discover</a>
+        {% if user.is_authenticated %}
+          <a class="nav-link" href="{% url 'accounts:account' %}">My account</a>
+          <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-link nav-link p-0">Sign out</button>
+          </form>
+        {% else %}
+          <a class="nav-link" href="{% url 'accounts:login' %}">Sign in</a>
+          <a class="btn btn-sm btn-dark rounded-pill px-3" href="{% url 'accounts:register' %}">Join us</a>
+        {% endif %}
+        <span class="nav-note d-none d-sm-inline">A considered kind of shopping</span>
+      </div>
+    </nav>
+  </header>
+  <main id="main-content" class="container py-4 py-lg-5">
+    {% if messages %}
+      <div class="mb-4" aria-live="polite">
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }} mb-2" role="status">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer mt-5">
+    <div class="container py-4 d-flex flex-column flex-sm-row justify-content-between gap-2">
+      <span class="fw-semibold">market day</span>
+      <span class="text-secondary">A thoughtful store, taking shape.</span>
+    </div>
+  </footer>
+</body>
+</html>

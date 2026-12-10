@@ -1,0 +1,119 @@
+@import "bootstrap/scss/bootstrap";
+
+$ink: #25352d;
+$muted-ink: #65756a;
+$sage: #e7eee5;
+$accent: #bd6448;
+
+body {
+  color: $ink;
+  background: #fffefa;
+  min-height: 100vh;
+}
+
+.site-header {
+  border-bottom: 1px solid #edf0e9;
+}
+
+.navbar-brand {
+  color: $ink;
+  letter-spacing: -0.04em;
+
+  &:hover {
+    color: $ink;
+  }
+}
+
+.brand-mark {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.35rem;
+  place-items: center;
+  border-radius: 0.7rem;
+  color: white;
+  background: $accent;
+  font-family: Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+
+.nav-link,
+.nav-note {
+  color: $muted-ink;
+  font-size: 0.9rem;
+}
+
+.hero {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(255, 255, 255, 0.7), transparent 34%),
+    $sage;
+}
+
+.eyebrow {
+  color: $accent;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  max-width: 13ch;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+.hero-note {
+  max-width: 22rem;
+  margin-inline: auto;
+  background: rgba(255, 254, 250, 0.82);
+}
+
+.note-mark {
+  display: inline-block;
+  margin-bottom: 1.2rem;
+  color: $accent;
+  font-size: 2rem;
+}
+
+.collection-copy {
+  max-width: 34rem;
+}
+
+.account-panel {
+  max-width: 34rem;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid #edf0e9;
+  border-radius: 1.25rem;
+  background: #fff;
+}
+
+.account-panel label {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.site-footer {
+  border-top: 1px solid #edf0e9;
+}
+
+.site-footer .text-secondary,
+.text-secondary {
+  color: $muted-ink !important;
+}
+
+.skip-link {
+  position: absolute;
+  top: -4rem;
+  left: 1rem;
+  z-index: 1000;
+  padding: 0.75rem 1rem;
+  color: white;
+  background: $ink;
+
+  &:focus {
+    top: 1rem;
+  }
+}

@@ -1,0 +1,65 @@
+# Market Day
+
+A single-vendor e-commerce portfolio project built incrementally with Django. The project foundation and customer account flows are implemented; catalog, addresses, cart, checkout, and payment features are still in progress.
+
+## Technology
+
+- Python and Django
+- PostgreSQL (Docker Compose) or SQLite (local development)
+- Django templates, Bootstrap, Sass, and JavaScript as features require them
+
+## Local setup
+
+1. Create and activate a virtual environment.
+2. Install dependencies with `pip install -r requirements-dev.txt`.
+3. Optionally set `DJANGO_SECRET_KEY` in your shell for local development; Django does not automatically load `.env` files.
+4. Install frontend dependencies with `npm ci`, then compile Sass with `npm run build:css`.
+5. Run `python manage.py migrate` and `python manage.py runserver`.
+6. Visit `http://127.0.0.1:8000/`.
+
+The local development settings use SQLite and a development-only key by default. Compose reads `.env` automatically; copy `.env.example` to `.env` and replace its placeholder values before using Docker.
+
+## Customer accounts
+
+- Register at `/accounts/register/` and sign in with email at `/accounts/login/`.
+- Manage your name and email at `/accounts/`; profile access requires authentication.
+- Password change and reset are available from the account/sign-in pages. In development, reset emails are printed to the console.
+- Create an administrator with `python manage.py createsuperuser`. Public registration cannot grant staff permissions; use Django's staff and permission controls for administration.
+
+## Docker development
+
+With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
+
+## Quality checks
+
+- Tests: `python manage.py test`
+- Django configuration: `python manage.py check`
+- Lint and format: `pre-commit run --all-files`
+- Secret scan: included in the pre-commit hooks
+- Rebuild Sass after changing `static/scss/main.scss`: `npm run build:css`
+
+## Project structure
+
+- `config/settings/`: shared, development, and production settings
+- `accounts/`: custom user model and authentication/account flows
+- `core/`: foundation-level pages
+- `templates/`: shared template layout
+- `static/`: Sass source and compiled assets
+- `docs/`: curriculum coverage tracking
+
+## Security notes
+
+Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disable debug mode, and enable secure cookies and HTTPS redirects by default. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
+
+## Current status
+
+- [x] Project foundation and responsive landing page
+- [x] Registration, email login/logout, password management, and customer profile
+- [ ] Shipping addresses
+- [ ] Product catalog
+- [ ] Cart and checkout
+- [ ] Orders and payment
+- [ ] Wishlist and reviews
+- [ ] Administration and deployment
+
+See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

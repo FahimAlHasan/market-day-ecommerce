@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | Market Day{% endblock %}
+
+{% block content %}
+<section class="account-panel mx-auto text-center" aria-labelledby="message-heading">
+  <p class="eyebrow mb-2">Your market day account</p>
+  <h1 id="message-heading" class="h2 fw-semibold mb-3">{{ heading }}</h1>
+  <p class="text-secondary mb-4">{{ message }}</p>
+  <a class="btn btn-dark rounded-pill px-4" href="{% url 'accounts:login' %}">Sign in</a>
+</section>
+{% endblock %}

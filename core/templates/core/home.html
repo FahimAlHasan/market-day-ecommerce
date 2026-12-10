@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Home | Market Day{% endblock %}
+
+{% block content %}
+<section class="hero rounded-4 p-4 p-lg-5 mb-5">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-7">
+      <p class="eyebrow mb-3">A little more joy in the everyday</p>
+      <h1 class="display-4 fw-semibold mb-3">A better kind of everyday shopping</h1>
+      <p class="lead text-secondary mb-0">
+        Thoughtful finds, a simple experience, and the details that make a difference.
+      </p>
+    </div>
+    <div class="col-lg-5">
+      <div class="hero-note rounded-4 p-4">
+        <span class="note-mark" aria-hidden="true">*</span>
+        <p class="mb-1 fw-semibold">Made for your everyday</p>
+        <p class="mb-0 text-secondary">A fresh little corner of the internet is taking shape.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="collection" class="text-center py-4 py-lg-5" aria-labelledby="collection-title">
+  <p class="eyebrow mb-2">Coming up next</p>
+  <h2 id="collection-title" class="h2 fw-semibold mb-3">A collection worth exploring</h2>
+  <p class="text-secondary mx-auto mb-0 collection-copy">
+    The product collection is coming next. Check back soon to discover what is in store.
+  </p>
+</section>
+{% endblock %}

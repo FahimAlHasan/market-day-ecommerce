@@ -1,0 +1,23 @@
+# CS50W Curriculum Coverage
+
+Update this checklist when a concept is implemented and tested.
+
+## Demonstrated in the foundation
+
+- [x] Django project/app structure, URL routing, function-based view, and template inheritance
+- [x] Semantic HTML, responsive Bootstrap layout, and custom Sass
+- [x] Django test client and a focused page-rendering test
+- [x] Environment-based configuration, split settings, PostgreSQL, Docker Compose, and `.gitignore`
+- [x] Ruff formatting/linting and pre-commit secret scanning configuration
+- [x] Custom Django user model/migration, password hashing/validation, authentication sessions, and permissions
+- [x] Django forms, server-side validation, protected account views, and password reset email flow
+
+## Planned
+
+- [ ] Relational design for commerce data, constraints, and ORM queries
+- [ ] Shipping addresses and customer order authorization
+- [ ] Search, filtering, pagination, and product media uploads
+- [ ] JavaScript and Fetch API for interactive cart behavior
+- [ ] Atomic checkout, inventory updates, and transaction tests
+- [ ] Django REST Framework and selected React interfaces
+- [ ] CI, deployment, and production operations
