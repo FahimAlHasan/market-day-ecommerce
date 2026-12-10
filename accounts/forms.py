@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
@@ -5,8 +7,9 @@ from django.contrib.auth.forms import (
     UserChangeForm,
     UserCreationForm,
 )
+from django.core.validators import RegexValidator
 
-from .models import User
+from .models import Address, User
 
 
 class StyledFormMixin:
@@ -60,3 +63,36 @@ class AccountUpdateForm(StyledFormMixin, UserChangeForm):
 class StyledPasswordResetForm(StyledFormMixin, PasswordResetForm):
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
+
+
+class ShippingAddressForm(StyledFormMixin, forms.ModelForm):
+    phone_number = forms.CharField(
+        validators=[
+            RegexValidator(
+                regex=r"^\+?(?=(?:.*\d){7,})[0-9\s().-]{7,20}$",
+                message="Enter a valid phone number.",
+            )
+        ]
+    )
+
+    class Meta:
+        model = Address
+        fields = (
+            "recipient_name",
+            "phone_number",
+            "address_line_1",
+            "address_line_2",
+            "city",
+            "region",
+            "postal_code",
+            "country",
+            "is_default",
+        )
+        widgets: ClassVar[dict[str, forms.Widget]] = {
+            "address_line_1": forms.TextInput(attrs={"autocomplete": "address-line1"}),
+            "address_line_2": forms.TextInput(attrs={"autocomplete": "address-line2"}),
+            "city": forms.TextInput(attrs={"autocomplete": "address-level2"}),
+            "region": forms.TextInput(attrs={"autocomplete": "address-level1"}),
+            "postal_code": forms.TextInput(attrs={"autocomplete": "postal-code"}),
+            "country": forms.TextInput(attrs={"autocomplete": "country-name"}),
+        }

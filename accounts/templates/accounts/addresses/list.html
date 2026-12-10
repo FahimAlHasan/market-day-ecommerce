@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Shipping addresses | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="addresses-heading">
+  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+    <div>
+      <p class="eyebrow mb-2">Your account</p>
+      <h1 id="addresses-heading" class="h2 fw-semibold mb-0">Shipping addresses</h1>
+    </div>
+    <a class="btn btn-dark rounded-pill px-4" href="{% url 'accounts:address_create' %}">
+      Add address
+    </a>
+  </div>
+
+  {% if addresses %}
+    <div class="row g-3">
+      {% for address in addresses %}
+        <div class="col-md-6 col-xl-4">
+          <article class="address-card h-100 p-4 rounded-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+              <h2 class="h5 fw-semibold mb-0">{{ address.recipient_name }}</h2>
+              {% if address.is_default %}
+                <span class="badge text-bg-success">Default</span>
+              {% endif %}
+            </div>
+            <p class="mb-1">{{ address.phone_number }}</p>
+            <p class="text-secondary mb-4">
+              {{ address.address_line_1 }}{% if address.address_line_2 %}, {{ address.address_line_2 }}{% endif %}<br>
+              {{ address.city }}, {{ address.region }}{% if address.postal_code %} {{ address.postal_code }}{% endif %}<br>
+              {{ address.country }}
+            </p>
+            <div class="d-flex gap-3">
+              <a href="{% url 'accounts:address_update' address.pk %}">Edit</a>
+              <a href="{% url 'accounts:address_delete' address.pk %}">Remove</a>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="address-empty rounded-4 p-4 p-lg-5 text-center">
+      <h2 class="h4 fw-semibold mb-2">No saved addresses yet</h2>
+      <p class="text-secondary mb-4">Add an address to make future checkout quicker.</p>
+      <a class="btn btn-outline-dark rounded-pill px-4" href="{% url 'accounts:address_create' %}">
+        Add your first address
+      </a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

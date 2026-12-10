@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} | Market Day{% endblock %}
+
+{% block content %}
+<section class="account-panel mx-auto" aria-labelledby="address-form-heading">
+  <p class="eyebrow mb-2">Your account</p>
+  <h1 id="address-form-heading" class="h2 fw-semibold mb-4">{{ heading }}</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    {% for field in form %}
+      {% if field.field.widget.input_type == "checkbox" %}
+        <div class="form-check mb-3">
+          {{ field }}
+          {{ field.label_tag }}
+        </div>
+      {% else %}
+        <div class="mb-3">
+          {{ field.label_tag }}
+          {{ field }}
+        </div>
+      {% endif %}
+      {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+    {% endfor %}
+    <div class="d-flex align-items-center gap-3 mt-4">
+      <button class="btn btn-dark rounded-pill px-4" type="submit">Save address</button>
+      <a href="{% url 'accounts:address_list' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,7 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+
+from .models import Address
 
 User = get_user_model()
 
@@ -176,3 +179,147 @@ class AccountAccessTests(TestCase):
 
         self.assertRedirects(response, reverse("accounts:password_reset_done"))
         self.assertEqual(len(mail.outbox), 0)
+
+
+class ShippingAddressTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="shopper@example.com",
+            username="shopper",
+            password="A-strong-password-123!",
+        )
+        self.other_user = User.objects.create_user(
+            email="other@example.com",
+            username="other",
+            password="A-strong-password-123!",
+        )
+        self.client.force_login(self.user)
+        self.address_data = {
+            "recipient_name": "Sam Shopper",
+            "phone_number": "+880 1712-345678",
+            "address_line_1": "12 Market Road",
+            "address_line_2": "Apartment 3",
+            "city": "Dhaka",
+            "region": "Dhaka",
+            "postal_code": "1205",
+            "country": "Bangladesh",
+        }
+
+    def create_address(self, user=None, **extra_fields):
+        address_fields = {
+            "recipient_name": "Sam Shopper",
+            "phone_number": "+880 1712-345678",
+            "address_line_1": "12 Market Road",
+            "city": "Dhaka",
+            "region": "Dhaka",
+            **extra_fields,
+        }
+        return Address.objects.create(user=user or self.user, **address_fields)
+
+    def test_address_list_requires_authentication(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("accounts:address_list"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={reverse('accounts:address_list')}",
+        )
+
+    def test_first_address_becomes_default(self):
+        response = self.client.post(
+            reverse("accounts:address_create"),
+            self.address_data,
+        )
+
+        self.assertRedirects(response, reverse("accounts:address_list"))
+        address = Address.objects.get(user=self.user)
+        self.assertTrue(address.is_default)
+
+    def test_new_default_replaces_existing_default(self):
+        old_default = self.create_address(is_default=True)
+
+        response = self.client.post(
+            reverse("accounts:address_create"),
+            {
+                **self.address_data,
+                "address_line_1": "New Market Road",
+                "is_default": "on",
+            },
+        )
+
+        self.assertRedirects(response, reverse("accounts:address_list"))
+        old_default.refresh_from_db()
+        new_default = Address.objects.get(address_line_1="New Market Road")
+        self.assertFalse(old_default.is_default)
+        self.assertTrue(new_default.is_default)
+
+    def test_unchecking_default_promotes_another_address(self):
+        old_default = self.create_address(is_default=True)
+        next_address = self.create_address(
+            address_line_1="22 Market Road",
+            is_default=False,
+        )
+
+        response = self.client.post(
+            reverse("accounts:address_update", args=[old_default.pk]),
+            self.address_data,
+        )
+
+        self.assertRedirects(response, reverse("accounts:address_list"))
+        old_default.refresh_from_db()
+        next_address.refresh_from_db()
+        self.assertFalse(old_default.is_default)
+        self.assertTrue(next_address.is_default)
+
+    def test_removing_default_promotes_another_address(self):
+        old_default = self.create_address(is_default=True)
+        next_address = self.create_address(
+            address_line_1="22 Market Road",
+            is_default=False,
+        )
+
+        response = self.client.post(
+            reverse("accounts:address_delete", args=[old_default.pk])
+        )
+
+        self.assertRedirects(response, reverse("accounts:address_list"))
+        self.assertFalse(Address.objects.filter(pk=old_default.pk).exists())
+        next_address.refresh_from_db()
+        self.assertTrue(next_address.is_default)
+
+    def test_customer_cannot_view_or_delete_another_users_address(self):
+        other_address = self.create_address(
+            user=self.other_user,
+            address_line_1="99 Private Road",
+        )
+
+        edit_response = self.client.get(
+            reverse("accounts:address_update", args=[other_address.pk])
+        )
+        delete_response = self.client.post(
+            reverse("accounts:address_delete", args=[other_address.pk])
+        )
+
+        self.assertEqual(edit_response.status_code, 404)
+        self.assertEqual(delete_response.status_code, 404)
+        self.assertTrue(Address.objects.filter(pk=other_address.pk).exists())
+
+    def test_invalid_phone_number_is_rejected(self):
+        response = self.client.post(
+            reverse("accounts:address_create"),
+            {**self.address_data, "phone_number": "not a phone"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enter a valid phone number.")
+        self.assertFalse(Address.objects.filter(user=self.user).exists())
+
+    def test_database_allows_only_one_default_per_user(self):
+        self.create_address(is_default=True)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.create_address(
+                address_line_1="22 Market Road",
+                is_default=True,
+            )

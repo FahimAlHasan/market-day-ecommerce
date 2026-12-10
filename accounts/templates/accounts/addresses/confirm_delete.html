@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Remove address | Market Day{% endblock %}
+
+{% block content %}
+<section class="account-panel mx-auto" aria-labelledby="delete-heading">
+  <p class="eyebrow mb-2">Your account</p>
+  <h1 id="delete-heading" class="h2 fw-semibold mb-3">Remove this address?</h1>
+  <p class="text-secondary">
+    {{ address.recipient_name }}<br>
+    {{ address.address_line_1 }}{% if address.address_line_2 %}, {{ address.address_line_2 }}{% endif %}<br>
+    {{ address.city }}, {{ address.region }} {{ address.postal_code }}
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="d-flex align-items-center gap-3 mt-4">
+      <button class="btn btn-danger rounded-pill px-4" type="submit">Remove address</button>
+      <a href="{% url 'accounts:address_list' %}">Keep it</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

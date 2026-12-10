@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. The project foundation and customer account flows are implemented; catalog, addresses, cart, checkout, and payment features are still in progress.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer account flows, and shipping address management are implemented; catalog, cart, checkout, and payment features are still in progress.
 
 ## Technology
 
@@ -23,6 +23,7 @@ The local development settings use SQLite and a development-only key by default.
 
 - Register at `/accounts/register/` and sign in with email at `/accounts/login/`.
 - Manage your name and email at `/accounts/`; profile access requires authentication.
+- Add, update, and remove private shipping addresses at `/accounts/addresses/`. The first address becomes the default, and one default address is maintained per customer.
 - Password change and reset are available from the account/sign-in pages. In development, reset emails are printed to the console.
 - Create an administrator with `python manage.py createsuperuser`. Public registration cannot grant staff permissions; use Django's staff and permission controls for administration.
 
@@ -41,7 +42,7 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 ## Project structure
 
 - `config/settings/`: shared, development, and production settings
-- `accounts/`: custom user model and authentication/account flows
+- `accounts/`: custom user model, authentication, profile, and address flows
 - `core/`: foundation-level pages
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
@@ -55,7 +56,7 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 
 - [x] Project foundation and responsive landing page
 - [x] Registration, email login/logout, password management, and customer profile
-- [ ] Shipping addresses
+- [x] Shipping address CRUD with customer ownership and default selection
 - [ ] Product catalog
 - [ ] Cart and checkout
 - [ ] Orders and payment

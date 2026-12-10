@@ -25,6 +25,8 @@
   </form>
   <div class="border-top mt-4 pt-4">
     <a href="{% url 'accounts:password_change' %}">Change password</a>
+    <span class="mx-2 text-secondary" aria-hidden="true">·</span>
+    <a href="{% url 'accounts:address_list' %}">Manage shipping addresses</a>
   </div>
 </section>
 {% endblock %}

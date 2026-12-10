@@ -95,6 +95,15 @@ body {
   font-weight: 600;
 }
 
+.address-card {
+  border: 1px solid #edf0e9;
+  background: #fff;
+}
+
+.address-empty {
+  background: $sage;
+}
+
 .site-footer {
   border-top: 1px solid #edf0e9;
 }

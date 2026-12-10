@@ -2,7 +2,14 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from .forms import EmailAuthenticationForm, StyledPasswordResetForm
-from .views import RegisterView, account
+from .views import (
+    RegisterView,
+    account,
+    address_create,
+    address_delete,
+    address_list,
+    address_update,
+)
 
 app_name = "accounts"
 
@@ -23,6 +30,18 @@ urlpatterns = [
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", account, name="account"),
+    path("addresses/", address_list, name="address_list"),
+    path("addresses/add/", address_create, name="address_create"),
+    path(
+        "addresses/<int:address_id>/edit/",
+        address_update,
+        name="address_update",
+    ),
+    path(
+        "addresses/<int:address_id>/delete/",
+        address_delete,
+        name="address_delete",
+    ),
     path(
         "password/change/",
         auth_views.PasswordChangeView.as_view(
