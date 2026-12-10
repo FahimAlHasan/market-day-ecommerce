@@ -8,4 +8,4 @@ class HomePageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "core/home.html")
         self.assertContains(response, "A better kind of everyday shopping")
-        self.assertContains(response, "The product collection is coming next.")
+        self.assertContains(response, "Browse the collection")

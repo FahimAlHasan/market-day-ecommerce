@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer account flows, and shipping address management are implemented; catalog, cart, checkout, and payment features are still in progress.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, and product discovery are implemented; cart, checkout, and payment features are still in progress.
 
 ## Technology
 
@@ -27,6 +27,13 @@ The local development settings use SQLite and a development-only key by default.
 - Password change and reset are available from the account/sign-in pages. In development, reset emails are printed to the console.
 - Create an administrator with `python manage.py createsuperuser`. Public registration cannot grant staff permissions; use Django's staff and permission controls for administration.
 
+## Product catalog
+
+- Browse active products at `/catalog/`; search, filter by category, availability, and price, sort results, and paginate.
+- View product details at `/catalog/<slug>/`.
+- Staff manage categories, products, stock, visibility, and optional product images in Django admin.
+- Product images accept JPEG, PNG, or WebP files up to 5 MB. Django verifies the image content; uploads are stored under generated filenames.
+
 ## Docker development
 
 With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
@@ -43,6 +50,7 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 
 - `config/settings/`: shared, development, and production settings
 - `accounts/`: custom user model, authentication, profile, and address flows
+- `catalog/`: product and category models, customer discovery pages, and staff admin
 - `core/`: foundation-level pages
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
@@ -57,7 +65,7 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 - [x] Project foundation and responsive landing page
 - [x] Registration, email login/logout, password management, and customer profile
 - [x] Shipping address CRUD with customer ownership and default selection
-- [ ] Product catalog
+- [x] Product catalog, image validation, search, filters, sorting, and pagination
 - [ ] Cart and checkout
 - [ ] Orders and payment
 - [ ] Wishlist and reviews

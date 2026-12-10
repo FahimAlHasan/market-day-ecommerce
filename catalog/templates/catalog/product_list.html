@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Shop the collection | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="catalog-heading">
+  <p class="eyebrow mb-2">The collection</p>
+  <h1 id="catalog-heading" class="display-5 fw-semibold mb-4">Find your everyday favorite</h1>
+
+  <form method="get" class="catalog-filters rounded-4 p-3 p-lg-4 mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-6 col-lg-4">
+        <label for="{{ filter_form.query.id_for_label }}" class="form-label">Search</label>
+        {{ filter_form.query }}
+      </div>
+      <div class="col-md-6 col-lg-2">
+        <label for="{{ filter_form.category.id_for_label }}" class="form-label">Category</label>
+        {{ filter_form.category }}
+      </div>
+      <div class="col-md-6 col-lg-2">
+        <label for="{{ filter_form.availability.id_for_label }}" class="form-label">Availability</label>
+        {{ filter_form.availability }}
+      </div>
+      <div class="col-md-6 col-lg-2">
+        <label for="{{ filter_form.min_price.id_for_label }}" class="form-label">Min price</label>
+        {{ filter_form.min_price }}
+      </div>
+      <div class="col-md-6 col-lg-2">
+        <label for="{{ filter_form.max_price.id_for_label }}" class="form-label">Max price</label>
+        {{ filter_form.max_price }}
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <label for="{{ filter_form.sort.id_for_label }}" class="form-label">Sort by</label>
+        {{ filter_form.sort }}
+      </div>
+      <div class="col-md-6 col-lg-2">
+        <button class="btn btn-dark rounded-pill px-4 w-100" type="submit">Apply filters</button>
+      </div>
+      {% if filter_form.errors %}
+        <div class="col-12" role="alert">
+          {% for field in filter_form %}
+            {% for error in field.errors %}<p class="text-danger mb-1">{{ error }}</p>{% endfor %}
+          {% endfor %}
+          {% for error in filter_form.non_field_errors %}<p class="text-danger mb-1">{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if page_obj.object_list %}
+    <div class="row g-4">
+      {% for product in page_obj %}
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+          <article class="product-card h-100 rounded-4 overflow-hidden">
+            <a class="product-card-link" href="{% url 'catalog:product_detail' product.slug %}">
+              {% if product.image %}
+                <img
+                  class="product-image"
+                  src="{{ product.image.url }}"
+                  alt="{{ product.name }}"
+                  loading="lazy"
+                >
+              {% else %}
+                <div class="product-image-placeholder" aria-hidden="true">Market Day</div>
+              {% endif %}
+              <div class="p-3">
+                <p class="eyebrow mb-1">{{ product.category.name }}</p>
+                <h2 class="h5 fw-semibold mb-2">{{ product.name }}</h2>
+                <p class="product-price mb-2">৳{{ product.price }}</p>
+                {% if product.is_in_stock %}
+                  <span class="stock-label">In stock</span>
+                {% else %}
+                  <span class="stock-label stock-label-muted">Sold out</span>
+                {% endif %}
+              </div>
+            </a>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if page_obj.has_previous or page_obj.has_next %}
+      <nav class="d-flex justify-content-between align-items-center mt-5" aria-label="Product pages">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-outline-dark rounded-pill px-4" href="?{{ previous_page_query }}">Previous</a>
+        {% else %}
+          <span></span>
+        {% endif %}
+        <span class="text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-outline-dark rounded-pill px-4" href="?{{ next_page_query }}">Next</a>
+        {% else %}
+          <span></span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="catalog-empty rounded-4 p-4 p-lg-5 text-center">
+      <h2 class="h4 fw-semibold mb-2">No products found</h2>
+      <p class="text-secondary mb-0">Try adjusting your search or filters.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

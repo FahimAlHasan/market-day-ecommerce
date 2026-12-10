@@ -23,10 +23,13 @@
 </section>
 
 <section id="collection" class="text-center py-4 py-lg-5" aria-labelledby="collection-title">
-  <p class="eyebrow mb-2">Coming up next</p>
+  <p class="eyebrow mb-2">Discover something new</p>
   <h2 id="collection-title" class="h2 fw-semibold mb-3">A collection worth exploring</h2>
-  <p class="text-secondary mx-auto mb-0 collection-copy">
-    The product collection is coming next. Check back soon to discover what is in store.
+  <p class="text-secondary mx-auto mb-4 collection-copy">
+    Thoughtful finds for a little more joy in the everyday.
   </p>
+  <a class="btn btn-dark rounded-pill px-4" href="{% url 'catalog:product_list' %}">
+    Browse the collection
+  </a>
 </section>
 {% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} | Market Day{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb" class="mb-4">
+  <a href="{% url 'catalog:product_list' %}">The collection</a>
+  <span class="mx-2 text-secondary" aria-hidden="true">/</span>
+  <span aria-current="page">{{ product.name }}</span>
+</nav>
+
+<article class="row g-4 g-lg-5 align-items-start">
+  <div class="col-lg-6">
+    {% if product.image %}
+      <img class="product-detail-image rounded-4" src="{{ product.image.url }}" alt="{{ product.name }}">
+    {% else %}
+      <div class="product-detail-placeholder rounded-4" aria-hidden="true">Market Day</div>
+    {% endif %}
+  </div>
+  <div class="col-lg-6">
+    <p class="eyebrow mb-2">{{ product.category.name }}</p>
+    <h1 class="display-5 fw-semibold mb-3">{{ product.name }}</h1>
+    <p class="product-price product-price-large mb-4">৳{{ product.price }}</p>
+    <div class="product-description mb-4">{{ product.description|linebreaks }}</div>
+    {% if product.is_in_stock %}
+      <p class="stock-label mb-4">In stock</p>
+    {% else %}
+      <p class="stock-label stock-label-muted mb-4">Currently sold out</p>
+    {% endif %}
+    <p class="text-secondary small">Product code: {{ product.sku }}</p>
+  </div>
+</article>
+{% endblock %}

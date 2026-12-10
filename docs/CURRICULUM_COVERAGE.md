@@ -12,12 +12,12 @@ Update this checklist when a concept is implemented and tested.
 - [x] Custom Django user model/migration, password hashing/validation, authentication sessions, and permissions
 - [x] Django forms, server-side validation, protected account views, and password reset email flow
 - [x] Foreign-key ownership, conditional unique constraint, and atomic address updates
+- [x] Product/category models, database constraints, ORM filtering, search, sorting, and pagination
+- [x] Staff catalog administration and image uploads with type/size validation
 
 ## Planned
 
-- [ ] Relational design for commerce data, constraints, and ORM queries
 - [ ] Customer order authorization
-- [ ] Search, filtering, pagination, and product media uploads
 - [ ] JavaScript and Fetch API for interactive cart behavior
 - [ ] Atomic checkout, inventory updates, and transaction tests
 - [ ] Django REST Framework and selected React interfaces
