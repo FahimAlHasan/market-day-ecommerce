@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, and low-stock alerts are implemented. Payment processing and support tools remain planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, and a support form are implemented. Payment processing remains planned.
 
 ## Technology
 
@@ -60,11 +60,18 @@ The local development settings use SQLite and a development-only key by default.
 - Each customer may review a product once. Reviews require staff approval before appearing publicly; editing a review returns it to moderation.
 - Product pages show approved reviews and their average rating.
 
+## Contact support
+
+- Guests and signed-in customers can send a support request at `/contact/`.
+- The form validates name, email, one-line subject, and message length; the configured support address receives a plain-text email with the sender set as Reply-To.
+- A source address can send one successful request per minute. Multi-worker production deployments should use a shared Django cache for consistent throttling.
+- Delivery failures are logged and shown on the form so an unsent message is not presented as successful.
+
 ## Docker development
 
 With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
 
-Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and optionally `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD`. Use real SMTP credentials only through environment variables; `.env.example` contains placeholders.
+Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL`; `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` are also configurable. Use real SMTP credentials only through environment variables; `.env.example` contains placeholders.
 
 ## Quality checks
 
@@ -83,7 +90,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and optionally `EM
 - `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
 - `wishlist/`: customer-owned saved products
 - `reviews/`: verified-purchase reviews and moderation
-- `core/`: foundation-level pages
+- `core/`: storefront pages, contact support, and staff dashboard
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
 - `docs/`: curriculum coverage tracking
@@ -104,6 +111,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Staff dashboard with sales, order, and inventory summaries
 - [x] Order confirmation and status update emails
 - [x] Low-stock alerts on inventory threshold crossings
-- [ ] Support form, payment processing, refunds, CI, and deployment
+- [x] Guest support form with validated email delivery
+- [ ] Payment processing, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

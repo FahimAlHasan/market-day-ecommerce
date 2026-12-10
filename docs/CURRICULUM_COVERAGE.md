@@ -20,6 +20,7 @@ Update this checklist when a concept is implemented and tested.
 - [x] Staff-only dashboard, model-permission checks, and conditional ORM aggregates for sales and inventory
 - [x] Order confirmation and status emails scheduled with post-commit callbacks
 - [x] Threshold-based low-stock emails sent after committed inventory changes
+- [x] Validated public support form with email delivery and failure feedback
 
 ## Planned
 

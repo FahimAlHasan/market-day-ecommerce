@@ -1,6 +1,7 @@
 import os
 
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import validate_email
 
 from .base import *  # noqa: F403
 from .base import env_bool
@@ -27,6 +28,15 @@ if not DEFAULT_FROM_EMAIL:
     raise ImproperlyConfigured("DEFAULT_FROM_EMAIL must be set in production.")
 if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and not EMAIL_HOST:
     raise ImproperlyConfigured("EMAIL_HOST must be set for SMTP email in production.")
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "").strip()
+if not SUPPORT_EMAIL:
+    raise ImproperlyConfigured("SUPPORT_EMAIL must be set in production.")
+try:
+    validate_email(SUPPORT_EMAIL)
+except ValidationError as error:
+    raise ImproperlyConfigured(
+        "SUPPORT_EMAIL must be a valid email address."
+    ) from error
 
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
 SESSION_COOKIE_SECURE = True

@@ -1,9 +1,12 @@
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from catalog.models import Category, Product
@@ -20,6 +23,117 @@ class HomePageTests(TestCase):
         self.assertTemplateUsed(response, "core/home.html")
         self.assertContains(response, "A better kind of everyday shopping")
         self.assertContains(response, "Browse the collection")
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SUPPORT_EMAIL="support@example.test",
+)
+class ContactFormTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.url = reverse("core:contact")
+        self.form_data = {
+            "name": "Sam Customer",
+            "email": "sam@example.test",
+            "subject": "Order question",
+            "message": "Could you help me with my recent order?",
+        }
+
+    def test_guest_can_view_support_form(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "core/contact.html")
+        self.assertContains(response, "Contact support")
+        self.assertContains(response, "Send message")
+
+    def test_valid_submission_emails_support_with_reply_to(self):
+        response = self.client.post(self.url, self.form_data, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.redirect_chain, [(self.url, 302)])
+        self.assertContains(response, "Your message has been sent")
+        self.assertEqual(len(mail.outbox), 1)
+        support_email = mail.outbox[0]
+        self.assertEqual(support_email.to, ["support@example.test"])
+        self.assertEqual(support_email.reply_to, ["sam@example.test"])
+        self.assertEqual(
+            support_email.subject,
+            "Market Day support request: Order question",
+        )
+        self.assertIn("Sam Customer", support_email.body)
+        self.assertIn("Could you help me with my recent order?", support_email.body)
+
+    def test_support_submission_is_rate_limited_per_source_address(self):
+        first_response = self.client.post(self.url, self.form_data)
+        second_response = self.client.post(self.url, self.form_data)
+
+        self.assertEqual(first_response.status_code, 302)
+        self.assertEqual(second_response.status_code, 429)
+        self.assertContains(
+            second_response,
+            "Please wait one minute before sending another support request.",
+            status_code=429,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_invalid_email_does_not_send_message(self):
+        response = self.client.post(
+            self.url,
+            {**self.form_data, "email": "not-an-email"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "email",
+            "Enter a valid email address.",
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_multiline_subject_is_rejected(self):
+        response = self.client.post(
+            self.url,
+            {**self.form_data, "subject": "Order question\nBcc: attacker@example.test"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "subject",
+            "Enter a subject on one line.",
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_smtp_exception_is_logged_and_not_reported_as_success(self):
+        with (
+            patch(
+                "core.views.EmailMessage.send",
+                side_effect=OSError("SMTP unavailable"),
+            ),
+            self.assertLogs("core.views", level="ERROR"),
+        ):
+            response = self.client.post(self.url, self.form_data)
+        retry_response = self.client.post(self.url, self.form_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "We could not send your message")
+        self.assertNotContains(response, "Your message has been sent")
+        self.assertEqual(retry_response.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_zero_sent_messages_is_not_reported_as_success(self):
+        with (
+            patch("core.views.EmailMessage.send", return_value=0),
+            self.assertLogs("core.views", level="ERROR"),
+        ):
+            response = self.client.post(self.url, self.form_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "We could not send your message")
+        self.assertNotContains(response, "Your message has been sent")
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class StaffDashboardTests(TestCase):
