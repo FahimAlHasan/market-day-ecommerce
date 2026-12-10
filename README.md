@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, and a support form are implemented. Payment processing remains planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, and cash-on-delivery payment records are implemented. Online payment gateways and refunds remain planned.
 
 ## Technology
 
@@ -51,7 +51,9 @@ The local development settings use SQLite and a development-only key by default.
 - SMTP failures are logged and do not undo a successfully committed order.
 - Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
 - Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
-- Duplicate checkout submissions use an idempotency token. Payment processing, refunds, and post-payment state transitions are planned separately.
+- Duplicate checkout submissions use an idempotency token.
+- Checkout currently supports Cash on Delivery. Each new order stores a BDT payment record; staff can mark cash as collected from the Payments section in Django admin, which updates a pending order to Paid and notifies the customer.
+- Customers can view the payment method, amount, and collection status in their order details. Cancelling a pending order also cancels its pending payment record.
 
 ## Wishlist and reviews
 
@@ -88,6 +90,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
 - `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
+- `payments/`: order payment records and the staff cash-collection workflow
 - `wishlist/`: customer-owned saved products
 - `reviews/`: verified-purchase reviews and moderation
 - `core/`: storefront pages, contact support, and staff dashboard
@@ -112,6 +115,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Order confirmation and status update emails
 - [x] Low-stock alerts on inventory threshold crossings
 - [x] Guest support form with validated email delivery
-- [ ] Payment processing, refunds, CI, and deployment
+- [x] Cash-on-delivery payment records and staff collection workflow
+- [ ] Online payment gateways, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

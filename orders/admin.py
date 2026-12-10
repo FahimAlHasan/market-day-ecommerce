@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin, messages
 
+from payments.models import Payment
+
 from .models import Order, OrderItem
 from .notifications import queue_order_status_update
 from .services import cancel_order
@@ -14,10 +16,30 @@ class OrderAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if "status" in self.fields:
+            has_paid_payment = (
+                Payment.objects.filter(
+                    order_id=self.instance.pk,
+                    status=Payment.Status.PAID,
+                ).exists()
+                if self.instance.pk
+                else False
+            )
             self.fields["status"].choices = [
                 choice
                 for choice in Order.Status.choices
                 if choice[0] != Order.Status.CANCELLED
+                and (
+                    choice[0] != Order.Status.PAID
+                    or self.instance.status == Order.Status.PAID
+                    or has_paid_payment
+                )
+                and (
+                    choice[0] != Order.Status.PENDING
+                    or (
+                        self.instance.status != Order.Status.PAID
+                        and not has_paid_payment
+                    )
+                )
             ]
 
 

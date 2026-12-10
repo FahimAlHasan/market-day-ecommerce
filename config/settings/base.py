@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "catalog.apps.CatalogConfig",
     "cart.apps.CartConfig",
     "orders.apps.OrdersConfig",
+    "payments.apps.PaymentsConfig",
     "wishlist.apps.WishlistConfig",
     "reviews.apps.ReviewsConfig",
     "core.apps.CoreConfig",

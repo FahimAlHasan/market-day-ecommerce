@@ -49,6 +49,16 @@
           {{ order.country }}
         </p>
       </div>
+      <div class="order-card rounded-4 p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-3">Payment</h2>
+        {% if order.payment %}
+          <p class="mb-1"><strong>Method:</strong> {{ order.payment.get_method_display }}</p>
+          <p class="mb-1"><strong>Status:</strong> {{ order.payment.get_status_display }}</p>
+          <p class="mb-0"><strong>Amount:</strong> {{ order.payment.currency }} {{ order.payment.amount|floatformat:2 }}</p>
+        {% else %}
+          <p class="text-secondary mb-0">Payment details are not recorded for this order.</p>
+        {% endif %}
+      </div>
       <div class="cart-summary rounded-4 p-4">
         <div class="d-flex justify-content-between">
           <span>Order total</span>

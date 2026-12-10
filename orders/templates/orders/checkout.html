@@ -24,6 +24,11 @@
             {{ form.address }}
             {% for error in form.address.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
+          <div class="mb-4">
+            <h2 class="h6 fw-semibold mb-1">Payment method</h2>
+            <p class="mb-1">Cash on Delivery</p>
+            <p class="text-secondary small mb-0">Pay in cash when your order arrives.</p>
+          </div>
           <button class="btn btn-dark rounded-pill px-4" type="submit">Place order</button>
         </form>
         <div class="border-top mt-4 pt-3">

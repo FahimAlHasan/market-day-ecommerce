@@ -12,8 +12,9 @@ from django.urls import reverse
 from accounts.models import Address
 from cart.cart import CART_SESSION_KEY
 from catalog.models import Category, Product
+from payments.models import Payment
 
-from .admin import OrderAdmin
+from .admin import OrderAdmin, OrderAdminForm
 from .models import Order, OrderItem
 from .services import cancel_order
 
@@ -129,6 +130,13 @@ class CheckoutAndOrderTests(TestCase):
             reverse("orders:detail", args=[order.order_number]),
         )
         self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(
+            order.payment.method,
+            Payment.Method.CASH_ON_DELIVERY,
+        )
+        self.assertEqual(order.payment.amount, Decimal("51.00"))
+        self.assertEqual(order.payment.currency, "BDT")
+        self.assertEqual(order.payment.status, Payment.Status.PENDING)
         self.assertEqual(order.recipient_name, "Sam Shopper")
         self.assertEqual(order.address_line_1, "12 Market Road")
         self.assertEqual(line.product_name, "Woven Basket")
@@ -138,6 +146,18 @@ class CheckoutAndOrderTests(TestCase):
         self.assertEqual(order.total, Decimal("51.00"))
         self.assertEqual(self.product.stock, 4)
         self.assertEqual(self.client.session.get(CART_SESSION_KEY), None)
+        detail_response = self.client.get(
+            reverse("orders:detail", args=[order.order_number])
+        )
+        self.assertContains(detail_response, "Cash on Delivery")
+        self.assertContains(detail_response, "Pending")
+        self.assertContains(detail_response, "BDT 51.00")
+
+    def test_checkout_displays_cash_on_delivery(self):
+        response = self.client.get(reverse("orders:checkout"))
+
+        self.assertContains(response, "Cash on Delivery")
+        self.assertContains(response, "Pay in cash when your order arrives.")
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_successful_checkout_sends_order_confirmation_after_commit(self):
@@ -155,6 +175,7 @@ class CheckoutAndOrderTests(TestCase):
         self.assertIn(order.order_number, mail.outbox[0].subject)
         self.assertIn("Woven Basket (BASKET-001) x 2", mail.outbox[0].body)
         self.assertIn("BDT 51.00", mail.outbox[0].body)
+        self.assertIn("Payment method: Cash on Delivery", mail.outbox[0].body)
         self.assertIn("12 Market Road", mail.outbox[0].body)
 
     def test_order_uses_database_price_not_submitted_price(self):
@@ -166,12 +187,14 @@ class CheckoutAndOrderTests(TestCase):
                 "checkout_token": token,
                 "price": "0.01",
                 "total": "0.02",
+                "payment_method": "online",
             },
         )
 
         order = Order.objects.get(user=self.user)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(order.total, Decimal("51.00"))
+        self.assertEqual(order.payment.method, Payment.Method.CASH_ON_DELIVERY)
 
     def test_stock_is_revalidated_and_cart_is_preserved_when_unavailable(self):
         token = self.get_checkout_token()
@@ -357,6 +380,7 @@ class CheckoutAndOrderTests(TestCase):
         order.refresh_from_db()
         self.product.refresh_from_db()
         self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(order.payment.status, Payment.Status.CANCELLED)
         self.assertEqual(self.product.stock, 6)
 
     def test_non_pending_order_cannot_be_cancelled(self):
@@ -440,6 +464,25 @@ class OrderStatusNotificationTests(TestCase):
         self.request = RequestFactory().post("/admin/orders/order/")
         self.request.user = self.staff_user
         self.order_admin = OrderAdmin(Order, AdminSite())
+
+    def test_order_admin_cannot_manually_mark_payment_as_paid(self):
+        pending_form = OrderAdminForm(instance=self.order)
+        pending_choices = dict(pending_form.fields["status"].choices)
+        self.assertNotIn(Order.Status.PAID, pending_choices)
+
+        payment = Payment.objects.create(
+            order=self.order,
+            method=Payment.Method.CASH_ON_DELIVERY,
+            amount=Decimal("20.00"),
+            status=Payment.Status.PAID,
+        )
+        self.order.status = Order.Status.PAID
+        self.order.save(update_fields=("status",))
+        paid_form = OrderAdminForm(instance=self.order)
+        paid_choices = dict(paid_form.fields["status"].choices)
+        self.assertIn(Order.Status.PAID, paid_choices)
+        self.assertNotIn(Order.Status.PENDING, paid_choices)
+        self.assertEqual(payment.status, Payment.Status.PAID)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_staff_status_change_sends_email_after_commit(self):

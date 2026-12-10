@@ -8,6 +8,8 @@ Items:
 {% for item in items %}- {{ item.product_name }} ({{ item.sku }}) x {{ item.quantity }} at BDT {{ item.unit_price|floatformat:2 }} each
 {% endfor %}
 Order total: BDT {{ order.total|floatformat:2 }}
+Payment method: {{ order.payment.get_method_display }}
+Payment status: {{ order.payment.get_status_display }}
 
 Shipping to:
 {{ order.recipient_name }}

@@ -131,7 +131,7 @@ def order_list(request):
 @login_required
 def order_detail(request, order_number):
     order = get_object_or_404(
-        Order.objects.prefetch_related("items"),
+        Order.objects.select_related("payment").prefetch_related("items"),
         order_number=order_number,
         user=request.user,
     )

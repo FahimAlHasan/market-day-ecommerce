@@ -7,6 +7,7 @@ from django.db.models import F
 from accounts.models import Address
 from catalog.models import Product
 from catalog.notifications import queue_low_stock_alert
+from payments.models import Payment
 
 from .models import Order, OrderItem
 from .notifications import queue_order_status_update, send_order_confirmation
@@ -81,6 +82,11 @@ def _create_order(user, address_id, cart_items, checkout_token):
                 for product in products
             ]
         )
+        Payment.objects.create(
+            order=order,
+            method=Payment.Method.CASH_ON_DELIVERY,
+            amount=order.total,
+        )
         for product in products:
             previous_stock = product.stock
             product.stock -= quantities[product.pk]
@@ -118,6 +124,10 @@ def cancel_order(order_id, user):
         if order.status != Order.Status.PENDING:
             raise ValidationError("Only pending orders can be cancelled.")
 
+        payment = Payment.objects.select_for_update().filter(order=order).first()
+        if payment and payment.status == Payment.Status.PAID:
+            raise ValidationError("Paid orders cannot be cancelled.")
+
         items = list(order.items.select_related("product").order_by("product_id"))
         products = list(
             Product.objects.select_for_update()
@@ -138,5 +148,8 @@ def cancel_order(order_id, user):
         previous_status = order.status
         order.status = Order.Status.CANCELLED
         order.save(update_fields=("status", "updated_at"))
+        if payment and payment.status == Payment.Status.PENDING:
+            payment.status = Payment.Status.CANCELLED
+            payment.save(update_fields=("status", "updated_at"))
         queue_order_status_update(order.pk, previous_status, order.status)
         return order
