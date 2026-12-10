@@ -21,6 +21,7 @@
         {% if user.is_authenticated %}
           <a class="nav-link" href="{% url 'accounts:account' %}">My account</a>
           <a class="nav-link" href="{% url 'orders:list' %}">Orders</a>
+          <a class="nav-link" href="{% url 'wishlist:list' %}">Wishlist</a>
           <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
             {% csrf_token %}
             <button type="submit" class="btn btn-link nav-link p-0">Sign out</button>

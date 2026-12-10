@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Your wishlist | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="wishlist-heading">
+  <p class="eyebrow mb-2">Your account</p>
+  <h1 id="wishlist-heading" class="display-5 fw-semibold mb-4">Wishlist</h1>
+  {% if items %}
+    <div class="row g-4">
+      {% for item in items %}
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+          <article class="product-card h-100 rounded-4 overflow-hidden">
+            <a class="product-card-link" href="{% url 'catalog:product_detail' item.product.slug %}">
+              {% if item.product.image %}
+                <img class="product-image" src="{{ item.product.image.url }}" alt="{{ item.product.name }}" loading="lazy">
+              {% else %}
+                <div class="product-image-placeholder" aria-hidden="true">Market Day</div>
+              {% endif %}
+              <div class="p-3">
+                <p class="eyebrow mb-1">{{ item.product.category.name }}</p>
+                <h2 class="h5 fw-semibold mb-2">{{ item.product.name }}</h2>
+                <p class="product-price mb-0">৳{{ item.product.price }}</p>
+              </div>
+            </a>
+            <div class="px-3 pb-3">
+              <form method="post" action="{% url 'wishlist:remove' item.product.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-link btn-sm text-danger px-0" type="submit">Remove</button>
+              </form>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="catalog-empty rounded-4 p-4 p-lg-5 text-center">
+      <h2 class="h4 fw-semibold mb-2">Your wishlist is empty</h2>
+      <p class="text-secondary mb-4">Save products you would like to come back to.</p>
+      <a class="btn btn-dark rounded-pill px-4" href="{% url 'catalog:product_list' %}">Browse the collection</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

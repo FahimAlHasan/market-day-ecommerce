@@ -1,6 +1,11 @@
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, render
+
+from reviews.forms import ReviewForm
+from reviews.models import Review
+from reviews.services import has_verified_purchase
+from wishlist.models import WishlistItem
 
 from .forms import ProductFilterForm
 from .models import Product
@@ -81,4 +86,37 @@ def product_detail(request, slug):
         is_active=True,
         category__is_active=True,
     )
-    return render(request, "catalog/product_detail.html", {"product": product})
+    approved_reviews = list(
+        Review.objects.filter(product=product, is_approved=True)
+        .select_related("user")
+        .order_by("-created_at")[:10]
+    )
+    rating_summary = Review.objects.filter(
+        product=product,
+        is_approved=True,
+    ).aggregate(average=Avg("rating"), count=Count("pk"))
+    review = None
+    is_wishlisted = False
+    can_review = False
+    if request.user.is_authenticated:
+        review = Review.objects.filter(product=product, user=request.user).first()
+        is_wishlisted = WishlistItem.objects.filter(
+            product=product,
+            user=request.user,
+        ).exists()
+        can_review = has_verified_purchase(request.user, product)
+
+    return render(
+        request,
+        "catalog/product_detail.html",
+        {
+            "product": product,
+            "approved_reviews": approved_reviews,
+            "average_rating": rating_summary["average"],
+            "review_count": rating_summary["count"],
+            "review": review,
+            "can_review": can_review,
+            "review_form": ReviewForm(instance=review) if can_review else None,
+            "is_wishlisted": is_wishlisted,
+        },
+    )

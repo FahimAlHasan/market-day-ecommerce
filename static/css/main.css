@@ -12074,6 +12074,28 @@ body {
   background: #f4e3e3;
 }
 
+.review-card,
+.review-form-panel {
+  border: 1px solid #edf0e9;
+  background: #fff;
+}
+
+.review-rating {
+  color: #bd6448;
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+}
+
+.review-average {
+  align-self: end;
+  color: #25352d;
+  font-size: 1.15rem;
+}
+
+.review-body {
+  white-space: pre-wrap;
+}
+
 .site-footer {
   border-top: 1px solid #edf0e9;
 }

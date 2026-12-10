@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, and checkout/order management are implemented; payment processing is still in progress.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, and moderated reviews are implemented; payment processing is still in progress.
 
 ## Technology
 
@@ -48,6 +48,13 @@ The local development settings use SQLite and a development-only key by default.
 - Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
 - Duplicate checkout submissions use an idempotency token. Payment processing, refunds, and post-payment state transitions are planned separately.
 
+## Wishlist and reviews
+
+- Signed-in customers can save and remove products from `/wishlist/`.
+- Only customers with a delivered order containing a product can submit or update a review for it.
+- Each customer may review a product once. Reviews require staff approval before appearing publicly; editing a review returns it to moderation.
+- Product pages show approved reviews and their average rating.
+
 ## Docker development
 
 With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
@@ -67,6 +74,8 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
 - `orders/`: checkout, atomic order creation, order history, and cancellation
+- `wishlist/`: customer-owned saved products
+- `reviews/`: verified-purchase reviews and moderation
 - `core/`: foundation-level pages
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
@@ -84,8 +93,8 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 - [x] Product catalog, image validation, search, filters, sorting, and pagination
 - [x] Session-persistent cart with quantity and stock validation
 - [x] Checkout, order snapshots, inventory updates, and customer order history
+- [x] Customer wishlist and moderated verified-purchase reviews
 - [ ] Payment processing and refunds
-- [ ] Wishlist and reviews
 - [ ] Administration and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

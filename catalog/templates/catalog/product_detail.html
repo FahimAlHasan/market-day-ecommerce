@@ -44,7 +44,95 @@
     {% else %}
       <p class="stock-label stock-label-muted mb-4">Currently sold out</p>
     {% endif %}
+    {% if user.is_authenticated %}
+      {% if is_wishlisted %}
+        <form method="post" action="{% url 'wishlist:remove' product.pk %}" class="mb-4">
+          {% csrf_token %}
+          <button class="btn btn-outline-dark rounded-pill px-4" type="submit">Remove from wishlist</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'wishlist:add' product.pk %}" class="mb-4">
+          {% csrf_token %}
+          <button class="btn btn-outline-dark rounded-pill px-4" type="submit">Add to wishlist</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p class="small mb-4"><a href="{% url 'accounts:login' %}">Sign in</a> to save this product to your wishlist.</p>
+    {% endif %}
     <p class="text-secondary small">Product code: {{ product.sku }}</p>
   </div>
 </article>
+
+<section class="product-reviews mt-5 pt-4" aria-labelledby="reviews-heading">
+  <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 mb-4">
+    <div>
+      <p class="eyebrow mb-2">Customer notes</p>
+      <h2 id="reviews-heading" class="h3 fw-semibold mb-0">Reviews</h2>
+    </div>
+    {% if review_count %}
+      <p class="review-average mb-0" aria-label="Average rating {{ average_rating|floatformat:1 }} out of 5">
+        <strong>{{ average_rating|floatformat:1 }}</strong> / 5
+        <span class="text-secondary">({{ review_count }} review{{ review_count|pluralize }})</span>
+      </p>
+    {% endif %}
+  </div>
+
+  {% if approved_reviews %}
+    <div class="row g-3">
+      {% for customer_review in approved_reviews %}
+        <div class="col-md-6">
+          <article class="review-card h-100 rounded-4 p-4">
+            <p class="review-rating mb-2" aria-label="{{ customer_review.rating }} out of 5 stars">
+              {% for _ in "12345" %}
+                {% if forloop.counter <= customer_review.rating %}★{% else %}☆{% endif %}
+              {% endfor %}
+            </p>
+            <h3 class="h5 fw-semibold">{{ customer_review.title }}</h3>
+            <p class="review-body mb-3">{{ customer_review.body|linebreaksbr }}</p>
+            <p class="text-secondary small mb-0">
+              {{ customer_review.user.first_name|default:customer_review.user.username }}
+              · {{ customer_review.created_at|date:"N j, Y" }}
+              · Verified purchase
+            </p>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-secondary">No approved reviews yet. Be the first verified customer to share your experience.</p>
+  {% endif %}
+
+  {% if user.is_authenticated and can_review %}
+    <div class="review-form-panel rounded-4 p-4 p-lg-5 mt-4">
+      <h3 class="h4 fw-semibold mb-3">
+        {% if review %}Update your review{% else %}Share your experience{% endif %}
+      </h3>
+      {% if review and not review.is_approved %}
+        <p class="text-secondary">Your review is awaiting approval. Saving changes will send it for review again.</p>
+      {% endif %}
+      <form method="post" action="{% url 'reviews:submit' product.pk %}" novalidate>
+        {% csrf_token %}
+        {% if review_form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in review_form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+          </div>
+        {% endif %}
+        {% for field in review_form %}
+          <div class="mb-3">
+            {{ field.label_tag }}
+            {{ field }}
+            {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        <button class="btn btn-dark rounded-pill px-4" type="submit">
+          {% if review %}Update review{% else %}Submit for review{% endif %}
+        </button>
+      </form>
+    </div>
+  {% elif user.is_authenticated %}
+    <p class="text-secondary mt-4">Reviews are available after a delivered order containing this product.</p>
+  {% else %}
+    <p class="mt-4"><a href="{% url 'accounts:login' %}">Sign in</a> to review a delivered purchase.</p>
+  {% endif %}
+</section>
 {% endblock %}
