@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, and moderated reviews are implemented; payment processing is still in progress.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, and a staff operations dashboard are implemented. Payment processing and customer notifications remain planned.
 
 ## Technology
 
@@ -26,6 +26,7 @@ The local development settings use SQLite and a development-only key by default.
 - Add, update, and remove private shipping addresses at `/accounts/addresses/`. The first address becomes the default, and one default address is maintained per customer.
 - Password change and reset are available from the account/sign-in pages. In development, reset emails are printed to the console.
 - Create an administrator with `python manage.py createsuperuser`. Public registration cannot grant staff permissions; use Django's staff and permission controls for administration.
+- Staff with order and product view permissions can open `/staff/dashboard/` for sales totals, pending and recent orders, customer/product counts, and out-of-stock products.
 
 ## Product catalog
 
@@ -94,7 +95,7 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 - [x] Session-persistent cart with quantity and stock validation
 - [x] Checkout, order snapshots, inventory updates, and customer order history
 - [x] Customer wishlist and moderated verified-purchase reviews
-- [ ] Payment processing and refunds
-- [ ] Administration and deployment
+- [x] Staff dashboard with sales, order, and inventory summaries
+- [ ] Notifications, payment processing, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

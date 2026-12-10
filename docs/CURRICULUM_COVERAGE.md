@@ -17,6 +17,7 @@ Update this checklist when a concept is implemented and tested.
 - [x] Django sessions, POST forms, and server-side cart price/stock validation
 - [x] Atomic transactions, row locking, immutable order snapshots, and owner-scoped order access
 - [x] Many-to-many wishlist relationships, verified-purchase review authorization, aggregation, and moderation
+- [x] Staff-only dashboard, model-permission checks, and conditional ORM aggregates for sales and inventory
 
 ## Planned
 

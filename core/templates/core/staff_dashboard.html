@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Staff dashboard | Market Day{% endblock %}
+
+{% block content %}
+<section aria-labelledby="dashboard-title">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+    <div>
+      <p class="eyebrow mb-2">Staff tools</p>
+      <h1 id="dashboard-title" class="display-6 fw-semibold mb-1">Store dashboard</h1>
+      <p class="text-secondary mb-0">A quick view of orders, sales, and inventory.</p>
+    </div>
+    <a class="btn btn-outline-dark rounded-pill px-4" href="{% url 'admin:index' %}">
+      Open Django admin
+    </a>
+  </div>
+
+  <div class="row g-3 mb-5">
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Recorded sales</p>
+          <p class="h2 fw-semibold mb-1">৳{{ sales_total|floatformat:2 }}</p>
+          <p class="small text-secondary mb-0">৳{{ sales_this_month|floatformat:2 }} this month</p>
+        </div>
+      </article>
+    </div>
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Pending orders</p>
+          <p class="h2 fw-semibold mb-0">{{ pending_orders }}</p>
+        </div>
+      </article>
+    </div>
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Orders this month</p>
+          <p class="h2 fw-semibold mb-0">{{ orders_this_month }}</p>
+        </div>
+      </article>
+    </div>
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Active customers</p>
+          <p class="h2 fw-semibold mb-0">{{ active_customers }}</p>
+        </div>
+      </article>
+    </div>
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Active products</p>
+          <p class="h2 fw-semibold mb-0">{{ active_products }}</p>
+        </div>
+      </article>
+    </div>
+    <div class="col-6 col-lg">
+      <article class="card h-100 border-0 shadow-sm">
+        <div class="card-body">
+          <p class="small text-secondary mb-2">Out of stock</p>
+          <p class="h2 fw-semibold mb-0">{{ out_of_stock_products }}</p>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <section class="col-lg-7" aria-labelledby="recent-orders-title">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 id="recent-orders-title" class="h4 fw-semibold mb-0">Recent orders</h2>
+        <a href="{% url 'admin:orders_order_changelist' %}" class="small">Manage orders</a>
+      </div>
+      {% if recent_orders %}
+        <div class="table-responsive bg-white border rounded-3">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th scope="col">Order</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="text-end">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for order in recent_orders %}
+                <tr>
+                  <th scope="row">
+                    {% if perms.orders.change_order %}
+                      <a href="{% url 'admin:orders_order_change' order.pk %}">
+                        {{ order.order_number|truncatechars:12 }}
+                      </a>
+                    {% else %}
+                      {{ order.order_number|truncatechars:12 }}
+                    {% endif %}
+                    <span class="d-block small text-secondary">{{ order.created_at|date:"M j, Y" }}</span>
+                  </th>
+                  <td>{{ order.user.email }}</td>
+                  <td>{{ order.get_status_display }}</td>
+                  <td class="text-end">৳{{ order.total|floatformat:2 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-secondary">No orders have been placed yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="col-lg-5" aria-labelledby="inventory-title">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 id="inventory-title" class="h4 fw-semibold mb-0">Out-of-stock products</h2>
+        <a href="{% url 'admin:catalog_product_changelist' %}" class="small">Manage products</a>
+      </div>
+      {% if out_of_stock_product_list %}
+        <ul class="list-group">
+          {% for product in out_of_stock_product_list %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <span>
+                {% if perms.catalog.change_product %}
+                  <a href="{% url 'admin:catalog_product_change' product.pk %}">{{ product.name }}</a>
+                {% else %}
+                  {{ product.name }}
+                {% endif %}
+                <span class="d-block small text-secondary">{{ product.category.name }}</span>
+              </span>
+              <span class="badge text-bg-secondary">0 in stock</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-secondary">All active products have available stock.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <p class="small text-secondary mt-4 mb-0">
+    Sales totals use order-item snapshots for orders marked paid, shipped, or delivered.
+    Payment gateway verification is not integrated yet.
+  </p>
+</section>
+{% endblock %}

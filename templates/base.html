@@ -19,6 +19,9 @@
         <a class="nav-link" href="{% url 'core:home' %}#collection">Discover</a>
         <a class="nav-link" href="{% url 'cart:detail' %}">Cart</a>
         {% if user.is_authenticated %}
+          {% if user.is_staff and perms.orders.view_order and perms.catalog.view_product %}
+            <a class="nav-link" href="{% url 'core:staff_dashboard' %}">Dashboard</a>
+          {% endif %}
           <a class="nav-link" href="{% url 'accounts:account' %}">My account</a>
           <a class="nav-link" href="{% url 'orders:list' %}">Orders</a>
           <a class="nav-link" href="{% url 'wishlist:list' %}">Wishlist</a>
