@@ -1,7 +1,9 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Address
@@ -132,6 +134,24 @@ class CheckoutAndOrderTests(TestCase):
         self.assertEqual(self.product.stock, 4)
         self.assertEqual(self.client.session.get(CART_SESSION_KEY), None)
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_successful_checkout_sends_order_confirmation_after_commit(self):
+        token = self.get_checkout_token()
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            response = self.submit_checkout(token)
+            self.assertEqual(len(mail.outbox), 0)
+
+        order = Order.objects.get(user=self.user)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn(order.order_number, mail.outbox[0].subject)
+        self.assertIn("Woven Basket (BASKET-001) x 2", mail.outbox[0].body)
+        self.assertIn("BDT 51.00", mail.outbox[0].body)
+        self.assertIn("12 Market Road", mail.outbox[0].body)
+
     def test_order_uses_database_price_not_submitted_price(self):
         token = self.get_checkout_token()
         response = self.client.post(
@@ -173,12 +193,14 @@ class CheckoutAndOrderTests(TestCase):
         self.assertContains(response, "Some cart items are unavailable.")
         self.assertEqual(Order.objects.count(), 0)
 
-    def test_repeated_checkout_submission_returns_same_order(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_repeated_checkout_submission_sends_only_one_confirmation(self):
         token = self.get_checkout_token()
-        first_response = self.submit_checkout(token)
-        order = Order.objects.get(user=self.user)
 
-        second_response = self.submit_checkout(token)
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            first_response = self.submit_checkout(token)
+            order = Order.objects.get(user=self.user)
+            second_response = self.submit_checkout(token)
 
         self.assertRedirects(
             first_response,
@@ -189,6 +211,28 @@ class CheckoutAndOrderTests(TestCase):
             reverse("orders:detail", args=[order.order_number]),
         )
         self.assertEqual(Order.objects.count(), 1)
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_email_failure_does_not_undo_successful_order(self):
+        token = self.get_checkout_token()
+
+        with (
+            self.assertLogs("django.test", level="ERROR") as logs,
+            patch(
+                "orders.notifications.send_mail",
+                side_effect=OSError("SMTP unavailable"),
+            ),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("Error calling", logs.output[0])
+        self.assertEqual(Order.objects.filter(user=self.user).count(), 1)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 4)
 

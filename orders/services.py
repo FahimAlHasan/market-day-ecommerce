@@ -1,3 +1,5 @@
+from functools import partial
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import F
@@ -6,6 +8,7 @@ from accounts.models import Address
 from catalog.models import Product
 
 from .models import Order, OrderItem
+from .notifications import send_order_confirmation
 
 
 def _create_order(user, address_id, cart_items, checkout_token):
@@ -80,6 +83,10 @@ def _create_order(user, address_id, cart_items, checkout_token):
         for product in products:
             product.stock -= quantities[product.pk]
             product.save(update_fields=("stock", "updated_at"))
+        transaction.on_commit(
+            partial(send_order_confirmation, order.pk),
+            robust=True,
+        )
         return order
 
 

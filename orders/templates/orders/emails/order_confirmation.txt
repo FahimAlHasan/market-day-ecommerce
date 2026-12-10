@@ -1,0 +1,19 @@
+Hello {{ order.user.first_name|default:order.user.email }},
+
+Thank you for your order. We have received it and will prepare it shortly.
+
+Order number: {{ order.order_number }}
+
+Items:
+{% for item in items %}- {{ item.product_name }} ({{ item.sku }}) x {{ item.quantity }} at BDT {{ item.unit_price|floatformat:2 }} each
+{% endfor %}
+Order total: BDT {{ order.total|floatformat:2 }}
+
+Shipping to:
+{{ order.recipient_name }}
+{{ order.address_line_1 }}{% if order.address_line_2 %}, {{ order.address_line_2 }}{% endif %}
+{{ order.city }}, {{ order.region }} {{ order.postal_code }}
+{{ order.country }}
+
+Thank you,
+Market Day

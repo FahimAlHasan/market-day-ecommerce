@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, and a staff operations dashboard are implemented. Payment processing and customer notifications remain planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, and order confirmation emails are implemented. Payment processing and other notifications remain planned.
 
 ## Technology
 
@@ -45,6 +45,8 @@ The local development settings use SQLite and a development-only key by default.
 
 - Signed-in customers place orders using a saved shipping address; checkout revalidates current stock and prices.
 - Order creation locks inventory rows and atomically creates the order and item snapshots while decrementing stock.
+- A confirmation email is queued after the order transaction commits. Development prints email to the console; production uses SMTP settings from environment variables.
+- SMTP failures are logged and do not undo a successfully committed order.
 - Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
 - Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
 - Duplicate checkout submissions use an idempotency token. Payment processing, refunds, and post-payment state transitions are planned separately.
@@ -60,6 +62,8 @@ The local development settings use SQLite and a development-only key by default.
 
 With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
 
+Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and optionally `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD`. Use real SMTP credentials only through environment variables; `.env.example` contains placeholders.
+
 ## Quality checks
 
 - Tests: `python manage.py test`
@@ -74,7 +78,7 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 - `accounts/`: custom user model, authentication, profile, and address flows
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
-- `orders/`: checkout, atomic order creation, order history, and cancellation
+- `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
 - `wishlist/`: customer-owned saved products
 - `reviews/`: verified-purchase reviews and moderation
 - `core/`: foundation-level pages
@@ -84,7 +88,7 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 
 ## Security notes
 
-Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disable debug mode, and enable secure cookies and HTTPS redirects by default. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
+Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and email sender/SMTP configuration; they disable debug mode and enable secure cookies and HTTPS redirects by default. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
 
 ## Current status
 
@@ -96,6 +100,7 @@ Production settings require `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`, disa
 - [x] Checkout, order snapshots, inventory updates, and customer order history
 - [x] Customer wishlist and moderated verified-purchase reviews
 - [x] Staff dashboard with sales, order, and inventory summaries
-- [ ] Notifications, payment processing, refunds, CI, and deployment
+- [x] Order confirmation email after successful checkout
+- [ ] Order status emails, low-stock alerts, support form, payment processing, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.
