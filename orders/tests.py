@@ -149,7 +149,7 @@ class CheckoutAndOrderTests(TestCase):
 
         order = Order.objects.get(user=self.user)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(callbacks), 2)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, [self.user.email])
         self.assertIn(order.order_number, mail.outbox[0].subject)
@@ -216,10 +216,34 @@ class CheckoutAndOrderTests(TestCase):
             reverse("orders:detail", args=[order.order_number]),
         )
         self.assertEqual(Order.objects.count(), 1)
-        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(callbacks), 2)
         self.assertEqual(len(mail.outbox), 1)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 4)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_checkout_crossing_low_stock_threshold_emails_staff(self):
+        staff_user = User.objects.create_user(
+            email="inventory-staff@example.com",
+            username="inventory-staff",
+            password="A-strong-password-123!",
+            is_staff=True,
+        )
+        token = self.get_checkout_token()
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            response = self.submit_checkout(token)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(len(callbacks), 2)
+        self.assertEqual(len(mail.outbox), 2)
+        low_stock_email = next(
+            message
+            for message in mail.outbox
+            if message.subject.startswith("Low stock")
+        )
+        self.assertEqual(low_stock_email.to, [staff_user.email])
+        self.assertIn("Current stock: 4", low_stock_email.body)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_email_failure_does_not_undo_successful_order(self):

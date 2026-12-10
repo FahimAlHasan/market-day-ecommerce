@@ -6,6 +6,7 @@ from django.db.models import F
 
 from accounts.models import Address
 from catalog.models import Product
+from catalog.notifications import queue_low_stock_alert
 
 from .models import Order, OrderItem
 from .notifications import queue_order_status_update, send_order_confirmation
@@ -81,8 +82,10 @@ def _create_order(user, address_id, cart_items, checkout_token):
             ]
         )
         for product in products:
+            previous_stock = product.stock
             product.stock -= quantities[product.pk]
             product.save(update_fields=("stock", "updated_at"))
+            queue_low_stock_alert(product.pk, previous_stock, product.stock)
         transaction.on_commit(
             partial(send_order_confirmation, order.pk),
             robust=True,

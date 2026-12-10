@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, and order confirmation emails are implemented. Payment processing and other notifications remain planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, and low-stock alerts are implemented. Payment processing and support tools remain planned.
 
 ## Technology
 
@@ -33,6 +33,7 @@ The local development settings use SQLite and a development-only key by default.
 - Browse active products at `/catalog/`; search, filter by category, availability, and price, sort results, and paginate.
 - View product details at `/catalog/<slug>/`.
 - Staff manage categories, products, stock, visibility, and optional product images in Django admin.
+- Active staff receive separate emails when checkout or an admin stock edit reduces an active product in an active category from above five units to five or fewer. Restocking above the threshold allows a later alert.
 - Product images accept JPEG, PNG, or WebP files up to 5 MB. Django verifies the image content; uploads are stored under generated filenames.
 
 ## Shopping cart
@@ -102,6 +103,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Customer wishlist and moderated verified-purchase reviews
 - [x] Staff dashboard with sales, order, and inventory summaries
 - [x] Order confirmation and status update emails
-- [ ] Low-stock alerts, support form, payment processing, refunds, CI, and deployment
+- [x] Low-stock alerts on inventory threshold crossings
+- [ ] Support form, payment processing, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

@@ -19,6 +19,7 @@ Update this checklist when a concept is implemented and tested.
 - [x] Many-to-many wishlist relationships, verified-purchase review authorization, aggregation, and moderation
 - [x] Staff-only dashboard, model-permission checks, and conditional ORM aggregates for sales and inventory
 - [x] Order confirmation and status emails scheduled with post-commit callbacks
+- [x] Threshold-based low-stock emails sent after committed inventory changes
 
 ## Planned
 

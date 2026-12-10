@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import Category, Product
+from .notifications import queue_low_stock_alert
 
 
 @admin.register(Category)
@@ -25,3 +26,15 @@ class ProductAdmin(admin.ModelAdmin):
     search_fields = ("name", "sku", "description")
     list_select_related = ("category",)
     readonly_fields = ("created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        previous_stock = None
+        if change:
+            previous_stock = Product.objects.values_list("stock", flat=True).get(
+                pk=obj.pk
+            )
+
+        super().save_model(request, obj, form, change)
+
+        if change:
+            queue_low_stock_alert(obj.pk, previous_stock, obj.stock)

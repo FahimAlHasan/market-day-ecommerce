@@ -1,0 +1,8 @@
+The following product has reached the low-stock threshold.
+
+Product: {{ product.name }}
+SKU: {{ product.sku }}
+Current stock: {{ product.stock }}
+Alert threshold: {{ threshold }} units
+
+Please review inventory in Django admin.

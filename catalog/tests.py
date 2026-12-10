@@ -1,20 +1,24 @@
 from decimal import Decimal
 from io import BytesIO
 
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.forms import modelform_factory
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
+from .admin import ProductAdmin
 from .models import (
     PRODUCT_IMAGE_MAX_BYTES,
     Category,
     Product,
     validate_product_image_size,
 )
+from .notifications import LOW_STOCK_THRESHOLD
 
 
 class CatalogTests(TestCase):
@@ -294,3 +298,152 @@ class CatalogAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("admin:login"), response.url)
+
+
+class LowStockNotificationTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Low stock goods")
+        self.product = Product.objects.create(
+            category=self.category,
+            name="Low Stock Bowl",
+            sku="LOW-STOCK-001",
+            description="A product for low-stock alert tests.",
+            price=Decimal("18.00"),
+            stock=8,
+        )
+        self.staff_user = get_user_model().objects.create_user(
+            email="inventory-staff@example.com",
+            username="inventory-staff",
+            password="A-strong-password-123!",
+            is_staff=True,
+        )
+        self.customer = get_user_model().objects.create_user(
+            email="inventory-customer@example.com",
+            username="inventory-customer",
+            password="A-strong-password-123!",
+        )
+        self.inactive_staff = get_user_model().objects.create_user(
+            email="inactive-staff@example.com",
+            username="inactive-staff",
+            password="A-strong-password-123!",
+            is_staff=True,
+            is_active=False,
+        )
+        self.request = RequestFactory().post("/admin/catalog/product/")
+        self.request.user = self.staff_user
+        self.product_admin = ProductAdmin(Product, AdminSite())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_stock_crossing_threshold_emails_active_staff_after_commit(self):
+        another_staff_user = get_user_model().objects.create_user(
+            email="another-inventory-staff@example.com",
+            username="another-inventory-staff",
+            password="A-strong-password-123!",
+            is_staff=True,
+        )
+        self.product.stock = LOW_STOCK_THRESHOLD
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.product_admin.save_model(
+                self.request,
+                self.product,
+                None,
+                change=True,
+            )
+            self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(
+            {tuple(alert.to) for alert in mail.outbox},
+            {
+                (self.staff_user.email,),
+                (another_staff_user.email,),
+            },
+        )
+        alert = next(
+            message for message in mail.outbox if message.to == [self.staff_user.email]
+        )
+        self.assertIn("LOW-STOCK-001", alert.subject)
+        self.assertIn("Current stock: 5", alert.body)
+        self.assertIn("Alert threshold: 5 units", alert.body)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_inactive_product_stock_change_does_not_send_alert(self):
+        self.product.is_active = False
+        self.product.save(update_fields=("is_active",))
+        self.product.stock = LOW_STOCK_THRESHOLD
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.product_admin.save_model(
+                self.request,
+                self.product,
+                None,
+                change=True,
+            )
+
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_reductions_while_already_low_do_not_send_repeated_alerts(self):
+        self.product.stock = LOW_STOCK_THRESHOLD
+        self.product.save(update_fields=("stock",))
+        self.product.stock -= 1
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.product_admin.save_model(
+                self.request,
+                self.product,
+                None,
+                change=True,
+            )
+
+        self.assertEqual(len(callbacks), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_restocking_allows_a_later_threshold_crossing_alert(self):
+        self.product.stock = LOW_STOCK_THRESHOLD
+        self.product.save(update_fields=("stock",))
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.product.stock = LOW_STOCK_THRESHOLD + 1
+            self.product_admin.save_model(
+                self.request,
+                self.product,
+                None,
+                change=True,
+            )
+            self.product.stock = LOW_STOCK_THRESHOLD
+            self.product_admin.save_model(
+                self.request,
+                self.product,
+                None,
+                change=True,
+            )
+
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_new_product_with_low_initial_stock_does_not_send_alert(self):
+        product = Product(
+            category=self.category,
+            name="New Low Stock Bowl",
+            sku="NEW-LOW-STOCK-001",
+            description="A new product with intentionally low stock.",
+            price=Decimal("18.00"),
+            stock=0,
+        )
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.product_admin.save_model(
+                self.request,
+                product,
+                None,
+                change=False,
+            )
+
+        self.assertEqual(len(callbacks), 0)
+        self.assertEqual(len(mail.outbox), 0)
