@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 
 from .models import Order, OrderItem
+from .notifications import queue_order_status_update
 from .services import cancel_order
 
 
@@ -71,6 +72,16 @@ class OrderAdmin(admin.ModelAdmin):
         )
 
     actions = (cancel_pending_orders,)
+
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = Order.objects.only("status").get(pk=obj.pk).status
+
+        super().save_model(request, obj, form, change)
+
+        if change:
+            queue_order_status_update(obj.pk, previous_status, obj.status)
 
     def has_add_permission(self, request):
         return False

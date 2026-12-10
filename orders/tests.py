@@ -1,16 +1,21 @@
 from decimal import Decimal
 from unittest.mock import patch
+from uuid import uuid4
 
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.db import transaction
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Address
 from cart.cart import CART_SESSION_KEY
 from catalog.models import Category, Product
 
+from .admin import OrderAdmin
 from .models import Order, OrderItem
+from .services import cancel_order
 
 User = get_user_model()
 
@@ -365,4 +370,101 @@ class CheckoutAndOrderTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+
+
+class OrderStatusNotificationTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            email="status-customer@example.com",
+            username="status-customer",
+            password="A-strong-password-123!",
+        )
+        self.staff_user = User.objects.create_user(
+            email="status-staff@example.com",
+            username="status-staff",
+            password="A-strong-password-123!",
+            is_staff=True,
+        )
+        category = Category.objects.create(name="Status notification goods")
+        self.product = Product.objects.create(
+            category=category,
+            name="Status Test Product",
+            sku="STATUS-001",
+            description="A product for order status notification tests.",
+            price=Decimal("10.00"),
+            stock=4,
+        )
+        self.order = Order.objects.create(
+            checkout_token=uuid4(),
+            user=self.customer,
+            recipient_name="Status Customer",
+            phone_number="+880 1700-000000",
+            address_line_1="1 Status Road",
+            city="Dhaka",
+            region="Dhaka",
+            country="Bangladesh",
+        )
+        OrderItem.objects.create(
+            order=self.order,
+            product=self.product,
+            product_name=self.product.name,
+            sku=self.product.sku,
+            unit_price=self.product.price,
+            quantity=2,
+        )
+        self.request = RequestFactory().post("/admin/orders/order/")
+        self.request.user = self.staff_user
+        self.order_admin = OrderAdmin(Order, AdminSite())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_staff_status_change_sends_email_after_commit(self):
+        self.order.status = Order.Status.SHIPPED
+
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.order_admin.save_model(self.request, self.order, None, change=True)
+            self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.customer.email])
+        self.assertIn(self.order.order_number, mail.outbox[0].subject)
+        self.assertIn("Previous status: Pending", mail.outbox[0].body)
+        self.assertIn("Current status: Shipped", mail.outbox[0].body)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_admin_save_without_status_change_sends_no_email(self):
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            self.order_admin.save_model(self.request, self.order, None, change=True)
+
+        self.assertEqual(len(callbacks), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_customer_cancellation_sends_status_email_after_commit(self):
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            cancel_order(self.order.pk, self.customer)
+            self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Current status: Cancelled", mail.outbox[0].body)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_rolled_back_cancellation_does_not_send_status_email(self):
+        with (
+            self.captureOnCommitCallbacks(execute=True) as callbacks,
+            self.assertRaises(RuntimeError),
+            transaction.atomic(),
+        ):
+            cancel_order(self.order.pk, self.customer)
+            raise RuntimeError("Roll back the cancellation.")
+
+        self.assertEqual(len(callbacks), 0)
+        self.assertEqual(len(mail.outbox), 0)
+        self.order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PENDING)
         self.assertEqual(self.product.stock, 4)

@@ -8,7 +8,7 @@ from accounts.models import Address
 from catalog.models import Product
 
 from .models import Order, OrderItem
-from .notifications import send_order_confirmation
+from .notifications import queue_order_status_update, send_order_confirmation
 
 
 def _create_order(user, address_id, cart_items, checkout_token):
@@ -132,6 +132,8 @@ def cancel_order(order_id, user):
                 stock=F("stock") + item.quantity
             )
 
+        previous_status = order.status
         order.status = Order.Status.CANCELLED
         order.save(update_fields=("status", "updated_at"))
+        queue_order_status_update(order.pk, previous_status, order.status)
         return order

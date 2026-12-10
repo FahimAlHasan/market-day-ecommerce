@@ -46,6 +46,7 @@ The local development settings use SQLite and a development-only key by default.
 - Signed-in customers place orders using a saved shipping address; checkout revalidates current stock and prices.
 - Order creation locks inventory rows and atomically creates the order and item snapshots while decrementing stock.
 - A confirmation email is queued after the order transaction commits. Development prints email to the console; production uses SMTP settings from environment variables.
+- Customers receive an order-status email when staff changes an order's status or when an order is cancelled.
 - SMTP failures are logged and do not undo a successfully committed order.
 - Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
 - Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
@@ -100,7 +101,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Checkout, order snapshots, inventory updates, and customer order history
 - [x] Customer wishlist and moderated verified-purchase reviews
 - [x] Staff dashboard with sales, order, and inventory summaries
-- [x] Order confirmation email after successful checkout
-- [ ] Order status emails, low-stock alerts, support form, payment processing, refunds, CI, and deployment
+- [x] Order confirmation and status update emails
+- [ ] Low-stock alerts, support form, payment processing, refunds, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

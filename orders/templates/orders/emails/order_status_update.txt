@@ -1,0 +1,10 @@
+Hello {{ order.user.first_name|default:order.user.email }},
+
+The status of your Market Day order has changed.
+
+Order number: {{ order.order_number }}
+Previous status: {{ previous_status }}
+Current status: {{ new_status }}
+
+Thank you,
+Market Day
