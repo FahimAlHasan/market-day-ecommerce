@@ -27,6 +27,6 @@ Update this checklist when a concept is implemented and tested.
 
 ## Planned
 
-- [ ] JavaScript and Fetch API for asynchronous cart updates
+- [x] JavaScript and Fetch API for asynchronous cart updates with standard form fallback
 - [ ] Django REST Framework and selected React interfaces
 - [ ] CI, deployment, and production operations

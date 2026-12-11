@@ -39,6 +39,13 @@
     </nav>
   </header>
   <main id="main-content" class="container py-4 py-lg-5">
+    <div
+      class="alert d-none mb-4"
+      data-cart-feedback
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
     {% if messages %}
       <div class="mb-4" aria-live="polite">
         {% for message in messages %}
@@ -54,5 +61,6 @@
       <span class="text-secondary">A thoughtful store, taking shape.</span>
     </div>
   </footer>
+  <script src="{% static 'js/cart.js' %}" defer></script>
 </body>
 </html>

@@ -32,6 +32,54 @@ class CartTests(TestCase):
             self.client.session[CART_SESSION_KEY], {str(self.product.pk): 2}
         )
 
+    def test_json_add_returns_updated_cart_state(self):
+        response = self.client.post(
+            self.add_url(),
+            {"quantity": "2"},
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "message": "Canvas Tote was added to your cart.",
+                "total": "25.00",
+                "cart_count": 2,
+                "item_count": 1,
+                "unavailable_items": False,
+                "item": {
+                    "product_id": self.product.pk,
+                    "quantity": 2,
+                    "subtotal": "25.00",
+                },
+            },
+        )
+
+    def test_invalid_regular_add_redirects_to_product_detail(self):
+        response = self.client.post(
+            self.add_url(),
+            {"quantity": "invalid"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("catalog:product_detail", args=[self.product.slug]),
+        )
+
+    def test_json_add_rejects_invalid_quantity(self):
+        response = self.client.post(
+            self.add_url(),
+            {"quantity": "invalid"},
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {"error": "Enter a valid quantity between 1 and 999."},
+        )
+
     def test_cart_is_available_without_authentication(self):
         self.client.post(self.add_url(), {"quantity": "1"})
 
@@ -112,7 +160,8 @@ class CartTests(TestCase):
         response = self.client.get(reverse("cart:detail"))
 
         self.assertContains(response, "৳15.75 each")
-        self.assertContains(response, "৳31.50")
+        self.assertContains(response, "<span data-cart-subtotal>31.50</span>")
+        self.assertContains(response, "<span data-cart-total>31.50</span>")
         self.assertNotContains(response, "৳25.00")
 
     def test_cart_marks_quantity_unavailable_when_stock_falls(self):
@@ -137,6 +186,21 @@ class CartTests(TestCase):
         self.assertEqual(
             self.client.session[CART_SESSION_KEY], {str(self.product.pk): 4}
         )
+
+    def test_json_update_returns_item_and_cart_totals(self):
+        self.client.post(self.add_url(), {"quantity": "2"})
+
+        response = self.client.post(
+            reverse("cart:update", args=[self.product.pk]),
+            {"quantity": "3"},
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cart_count"], 3)
+        self.assertEqual(response.json()["total"], "37.50")
+        self.assertEqual(response.json()["item"]["quantity"], 3)
+        self.assertEqual(response.json()["item"]["subtotal"], "37.50")
 
     def test_quantity_update_above_stock_is_rejected(self):
         self.client.post(self.add_url(), {"quantity": "2"})
@@ -169,6 +233,20 @@ class CartTests(TestCase):
 
         self.assertRedirects(response, reverse("cart:detail"))
         self.assertEqual(self.client.session[CART_SESSION_KEY], {})
+
+    def test_json_remove_returns_empty_cart_state(self):
+        self.client.post(self.add_url(), {"quantity": "2"})
+
+        response = self.client.post(
+            reverse("cart:remove", args=[self.product.pk]),
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["cart_count"], 0)
+        self.assertEqual(response.json()["item_count"], 0)
+        self.assertEqual(response.json()["total"], "0.00")
+        self.assertEqual(response.json()["removed_product_id"], self.product.pk)
 
     def test_cart_mutations_require_post(self):
         response = self.client.get(self.add_url())

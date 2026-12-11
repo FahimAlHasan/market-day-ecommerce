@@ -40,6 +40,7 @@ The local development settings use SQLite and a development-only key by default.
 
 - Add available products from the catalog or product detail page; view the session-persistent cart at `/cart/`.
 - Change quantities or remove items. The server validates quantities against current stock on every add/update.
+- Add, update, and remove actions use Fetch API for in-place updates when JavaScript is available; standard POST redirects remain as the fallback.
 - Cart state stores only product IDs and quantities. Prices and totals are recalculated from the database, and adding items does not reserve inventory.
 
 ## Checkout and orders
@@ -116,6 +117,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Customer wishlist and moderated verified-purchase reviews
 - [x] Staff dashboard with sales, order, and inventory summaries
 - [x] Order confirmation and status update emails
+- [x] Asynchronous cart updates with Fetch API and standard form fallback
 - [x] Low-stock alerts on inventory threshold crossings
 - [x] Guest support form with validated email delivery
 - [x] Cash-on-delivery payment records and staff collection workflow
