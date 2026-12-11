@@ -1,145 +1,108 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments, hosted SSLCommerz checkout, full online refunds, and a React-powered catalog backed by Django REST Framework are implemented.
+Market Day is a single-vendor e-commerce application built as a portfolio capstone. It combines Django-rendered pages with a read-only Django REST Framework catalog API and a progressively enhanced React catalog.
+
+## Features
+
+- Customer registration, email-based sign-in, password recovery, profile, and shipping-address management.
+- Searchable catalog with category, stock, price, sorting, and pagination filters. The React interface uses the public API; server-rendered pages remain as a fallback.
+- Session-based cart with server-side price and inventory validation.
+- Checkout with Cash on Delivery or SSLCommerz hosted payment. Callbacks are verified server-to-server; staff can request confirmed full SSLCommerz refunds (partial and COD refunds are not supported).
+- Customer order history and pending-order cancellation, wishlist, and moderated verified-purchase reviews.
+- Staff tools for catalog and order management, sales and inventory summaries, and low-stock notifications.
+- Support form with validated email delivery and rate limiting.
 
 ## Technology
 
-- Python and Django
-- PostgreSQL (Docker Compose) or SQLite (local development)
-- Django templates, Bootstrap, Sass, and JavaScript as features require them
-- Django REST Framework and React for the public catalog API and interactive catalog
+- Python 3.14, Django 6.1, Django REST Framework
+- PostgreSQL for Docker Compose or SQLite for local development
+- React 19, Vite, Bootstrap, Sass, and Fetch API
+- Gunicorn and WhiteNoise for the production container
 
-## Local setup
+## Run locally
 
-1. Create and activate a virtual environment.
-2. Install dependencies with `pip install -r requirements-dev.txt`.
-3. Optionally set `DJANGO_SECRET_KEY` in your shell for local development; Django does not automatically load `.env` files.
-4. Install frontend dependencies with `npm ci`, then build storefront assets with `npm run build`.
-5. Run `python manage.py migrate` and `python manage.py runserver`.
-6. Visit `http://127.0.0.1:8000/`.
+Requirements: Python 3.14+, Node.js 20.19.x or 22.12+, and npm (CI uses Node.js 24).
 
-The local development settings use SQLite and a development-only key by default. Compose reads `.env` automatically; copy `.env.example` to `.env` and replace its placeholder values before using Docker.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+npm ci
+npm run build
+python manage.py migrate
+python manage.py runserver
+```
 
-## Customer accounts
+Open `http://127.0.0.1:8000/`. The default settings use a local SQLite database and a development-only secret key; Django does not load `.env` files automatically. Create a staff account with `python manage.py createsuperuser`, then add categories and products in Django admin. The repository does not include sample customer or product data.
 
-- Register at `/accounts/register/` and sign in with email at `/accounts/login/`.
-- Manage your name and email at `/accounts/`; profile access requires authentication.
-- Add, update, and remove private shipping addresses at `/accounts/addresses/`. The first address becomes the default, and one default address is maintained per customer.
-- Password change and reset are available from the account/sign-in pages. In development, reset emails are printed to the console.
-- Create an administrator with `python manage.py createsuperuser`. Public registration cannot grant staff permissions; use Django's staff and permission controls for administration.
-- Staff with order and product view permissions can open `/staff/dashboard/` for sales totals, pending and recent orders, customer/product counts, and out-of-stock products.
+To run with PostgreSQL in Docker for local development:
 
-## Product catalog
+```sh
+docker compose up --build
+```
 
-- Browse active products at `/catalog/`; search, filter by category, availability, and price, sort results, and paginate.
-- The catalog enhances progressively with React and the read-only, paginated `/api/catalog/products/` and `/api/catalog/categories/` endpoints. The server-rendered catalog remains available when JavaScript or the API is unavailable.
-- View product details at `/catalog/<slug>/`.
-- Staff manage categories, products, stock, visibility, and optional product images in Django admin.
-- Active staff receive separate emails when checkout or an admin stock edit reduces an active product in an active category from above five units to five or fewer. Restocking above the threshold allows a later alert.
-- Product images accept JPEG, PNG, or WebP files up to 5 MB. Django verifies the image content; uploads are stored under generated filenames.
+The development Compose setup starts PostgreSQL, applies migrations, and runs Django's development server. Its fallback database credentials and secret key are for local use only.
 
-## Shopping cart
+## Catalog API
 
-- Add available products from the catalog or product detail page; view the session-persistent cart at `/cart/`.
-- Change quantities or remove items. The server validates quantities against current stock on every add/update.
-- Add, update, and remove actions use Fetch API for in-place updates when JavaScript is available; standard POST redirects remain as the fallback.
-- Cart state stores only product IDs and quantities. Prices and totals are recalculated from the database, and adding items does not reserve inventory.
+- `GET /api/catalog/products/` — active products with pagination (12 per page). Supports `query`, `category` (ID), `availability`, `min_price`, `max_price`, `sort`, and `page`.
+- `GET /api/catalog/categories/` — active categories for catalog filters.
 
-## Checkout and orders
+Both endpoints are public and read-only. Product responses expose only storefront fields; they do not include SKU, description, or exact stock counts.
 
-- Signed-in customers place orders using a saved shipping address; checkout revalidates current stock and prices.
-- Order creation locks inventory rows and atomically creates the order and item snapshots while decrementing stock.
-- A confirmation email is queued after the order transaction commits. Development prints email to the console; production uses SMTP settings from environment variables.
-- Customers receive an order-status email when staff changes an order's status or when an order is cancelled.
-- SMTP failures are logged and do not undo a successfully committed order.
-- Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
-- Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
-- Duplicate checkout submissions use an idempotency token.
-- Checkout supports Cash on Delivery and SSLCommerz hosted checkout. SSLCommerz orders must total BDT 10.00–500,000.00; payment attempts have unique transaction IDs, and retries create separate attempts.
-- Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, and `PUBLIC_SITE_URL` to enable online payments. `PUBLIC_SITE_URL` must be the public HTTPS origin with no path; the provider must be able to reach its return and `/payments/sslcommerz/ipn/` callback URLs. `SSLCOMMERZ_SANDBOX` defaults to `True`; live mode requires production settings with `DEBUG=False`.
-- Card details are entered on SSLCommerz's hosted page, not stored by this app. Return/IPN data is not trusted by itself: the app verifies the transaction server-to-server and checks its merchant transaction ID, amount, currency, and risk level before updating an order. High-risk transactions remain under review until staff approve them in Django admin.
-- Each new order stores a BDT payment record; staff can mark pending COD payments as collected from the Payments section in Django admin. Customers can view the payment method, amount, and status in order details. Cancelling a pending order cancels its pending payment record when no online attempt is active.
-- Staff can request a confirmed full SSLCommerz refund from Django admin and refresh its status against the provider. The payment is marked Refunded only after provider confirmation; partial and COD refunds are not supported. Gateway requests are mocked in automated tests; no live transaction or credentials are required.
+## Tests and checks
 
-## Wishlist and reviews
+```sh
+python manage.py test
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python -m pre_commit run --all-files
+npm run build
+```
 
-- Signed-in customers can save and remove products from `/wishlist/`.
-- Only customers with a delivered order containing a product can submit or update a review for it.
-- Each customer may review a product once. Reviews require staff approval before appearing publicly; editing a review returns it to moderation.
-- Product pages show approved reviews and their average rating.
+For the production settings check, configure the required production environment variables and run `python manage.py check --deploy --settings=config.settings.prod`.
 
-## Contact support
+GitHub Actions runs the test and quality checks, validates production settings and the Compose file, and builds the production container on pushes and pull requests.
 
-- Guests and signed-in customers can send a support request at `/contact/`.
-- The form validates name, email, one-line subject, and message length; the configured support address receives a plain-text email with the sender set as Reply-To.
-- A source address can send one successful request per minute. Multi-worker production deployments should use a shared Django cache for consistent throttling.
-- Delivery failures are logged and shown on the form so an unsent message is not presented as successful.
+## Production deployment
 
-## Docker development
+The production Docker image builds frontend assets, collects them into WhiteNoise's compressed manifest storage, and runs Gunicorn as a non-root user. Production Compose uses PostgreSQL, a shared database-backed cache, persistent database and media volumes, a health check at `/healthz/`, and a one-shot migration service.
 
-With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
+1. Copy `.env.example` to `.env`. Replace all placeholders; set a unique `DJANGO_SECRET_KEY`, real `DJANGO_ALLOWED_HOSTS`, and SMTP settings. To enable SSLCommerz, configure `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, and `PUBLIC_SITE_URL` (the public HTTPS origin, with no path); keep `SSLCOMMERZ_SANDBOX=True` until production access is approved. The provider must be able to reach the payment return and `/payments/sslcommerz/ipn/` callback URLs. Never commit `.env` or put production credentials in the image.
+2. Provide a TLS-terminating reverse proxy. Production Compose binds Gunicorn to `127.0.0.1:8000` by default; the proxy must overwrite `X-Forwarded-Proto` and `X-Forwarded-Host` with trusted values. Do not expose the unencrypted app port publicly.
+3. Set `CSRF_TRUSTED_ORIGINS` to the public HTTPS origin. HSTS is enabled; only enable subdomain or preload HSTS after confirming every affected hostname is HTTPS-only.
+4. Start the production stack:
 
-Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL`; `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` are also configurable. Use real SMTP and payment credentials only through environment variables; `.env.example` contains placeholders.
+   ```sh
+   docker compose -f compose.production.yaml up --build -d
+   ```
 
-## Production deployment and operations
+   Check container status with `docker compose -f compose.production.yaml ps` and logs with `docker compose -f compose.production.yaml logs -f web`.
 
-The production image runs Gunicorn as a non-root user, builds the CSS/React assets, collects them into WhiteNoise's compressed manifest storage, and writes logs to stdout/stderr. Production uses a shared database-backed cache for features such as support-form throttling. Uploaded media and PostgreSQL data use separate persistent Compose volumes.
+Back up PostgreSQL and uploaded media to encrypted, access-controlled storage, and routinely test restoration. The Compose setup targets a single host; use managed database and object storage before scaling across hosts. CI builds the image but does not publish or deploy it automatically.
 
-1. Copy `.env.example` to `.env`; replace every placeholder, use a unique long `DJANGO_SECRET_KEY`, set `DJANGO_ALLOWED_HOSTS` to the actual hostnames, and configure production SMTP and payment values. Never commit or bake `.env` into the image.
-2. Put a TLS-terminating reverse proxy in front of the web container. The production Compose file binds Gunicorn to `127.0.0.1:${WEB_PORT:-8000}`; the proxy must overwrite `X-Forwarded-Proto` and `X-Forwarded-Host` with trusted values. Do not expose the unencrypted Gunicorn port publicly.
-3. Point `PUBLIC_SITE_URL` and `CSRF_TRUSTED_ORIGINS` at the public HTTPS origin. HSTS is enabled by default; enable `SECURE_HSTS_INCLUDE_SUBDOMAINS` or `SECURE_HSTS_PRELOAD` only after every affected hostname is permanently HTTPS.
-4. Deploy with `docker compose -f compose.production.yaml up --build -d`. A one-shot migration service applies database migrations and creates the shared cache table before Gunicorn starts.
-5. Check readiness with `docker compose -f compose.production.yaml ps` and inspect logs with `docker compose -f compose.production.yaml logs -f web`.
+SSLCommerz sandbox mode is enabled by default. Card details stay on the provider's hosted page and are not stored by this application. No live payment or refund has been attempted as part of development.
 
-Before schema-changing releases, take an encrypted, access-controlled backup of PostgreSQL and uploaded media; routinely test restoration. The included CI workflow runs tests, static checks, asset builds, production Django checks, Compose validation, and a production image build on pushes and pull requests. It does not publish or deploy images automatically. Single-host Compose storage is not a substitute for managed backups or shared object storage when scaling beyond one host.
-
-## Quality checks
-
-- Tests: `python manage.py test`
-- Django configuration: `python manage.py check`
-- Production Django checks: `python manage.py check --deploy --settings=config.settings.prod`
-- Lint and format: `pre-commit run --all-files`
-- Secret scan: included in the pre-commit hooks
-- Build CSS and React assets: `npm run build`
+The repository includes deployment configuration, but no public demo is currently hosted.
 
 ## Project structure
 
-- `config/settings/`: shared, development, and production settings
-- `accounts/`: custom user model, authentication, profile, and address flows
-- `catalog/`: product and category models, customer discovery pages, public DRF endpoints, and staff admin
-- `cart/`: session-backed cart operations and price/stock validation
-- `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
-- `payments/`: COD collection, SSLCommerz hosted checkout and refunds, verified callbacks, and staff review of high-risk payments
-- `wishlist/`: customer-owned saved products
-- `reviews/`: verified-purchase reviews and moderation
-- `core/`: storefront pages, contact support, and staff dashboard
-- `templates/`: shared template layout
-- `static/`: Sass source and compiled assets
-- `frontend/`: React source for the progressively enhanced catalog
-- `docs/`: curriculum coverage tracking
+| Path | Responsibility |
+| --- | --- |
+| `accounts/` | Customer authentication, profiles, and shipping addresses |
+| `catalog/` | Product and category models, storefront pages, staff catalog tools, and DRF endpoints |
+| `cart/` | Session cart, stock/price validation, and cart JSON responses |
+| `orders/` | Checkout, inventory updates, order history, and cancellation |
+| `payments/` | COD, SSLCommerz checkout/callbacks, payment review, and refunds |
+| `wishlist/`, `reviews/` | Customer saved products and moderated verified-purchase reviews |
+| `core/` | Home, support form, staff dashboard, and health endpoint |
+| `config/settings/` | Shared, development, and production Django settings |
+| `frontend/` | React source for the catalog interface |
+| `templates/`, `static/` | Shared and app templates; Sass source and compiled assets |
+| `.github/workflows/` | CI workflow |
+| `Dockerfile`, `compose*.yaml` | Development and production container configurations |
+| `docs/` | Project learning and curriculum coverage notes |
 
 ## Security notes
 
-Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and email sender/SMTP configuration; they disable debug mode and enable secure cookies and HTTPS redirects by default. Online payments additionally require SSLCommerz credentials and the public HTTPS `PUBLIC_SITE_URL`. Only the provider callback views are CSRF-exempt, and callback payloads must pass server-side transaction validation before payment state changes. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
-
-## Current status
-
-- [x] Project foundation and responsive landing page
-- [x] Registration, email login/logout, password management, and customer profile
-- [x] Shipping address CRUD with customer ownership and default selection
-- [x] Product catalog, image validation, search, filters, sorting, and pagination
-- [x] Session-persistent cart with quantity and stock validation
-- [x] Checkout, order snapshots, inventory updates, and customer order history
-- [x] Customer wishlist and moderated verified-purchase reviews
-- [x] Staff dashboard with sales, order, and inventory summaries
-- [x] Order confirmation and status update emails
-- [x] Asynchronous cart updates with Fetch API and standard form fallback
-- [x] Paginated public catalog API and React-powered catalog with server-rendered fallback
-- [x] Low-stock alerts on inventory threshold crossings
-- [x] Guest support form with validated email delivery
-- [x] Cash-on-delivery payment records and staff collection workflow
-- [x] SSLCommerz hosted checkout, server-verified callbacks, retries, and high-risk payment review
-- [x] Staff-confirmed full SSLCommerz refunds with provider status reconciliation
-- [x] CI, production container, deployment Compose configuration, and operations guidance
-
-See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.
+Production settings require a secret key, allowed hosts, and email configuration. HTTPS redirects, secure cookies, a restricted proxy-trust option, and HSTS are configured for production. Keep `.env`, local databases, uploaded media, and generated static files out of version control. Review the [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for the concepts demonstrated by the project.
