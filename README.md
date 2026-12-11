@@ -1,19 +1,20 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments, hosted SSLCommerz checkout, and full online refunds are implemented.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments, hosted SSLCommerz checkout, full online refunds, and a React-powered catalog backed by Django REST Framework are implemented.
 
 ## Technology
 
 - Python and Django
 - PostgreSQL (Docker Compose) or SQLite (local development)
 - Django templates, Bootstrap, Sass, and JavaScript as features require them
+- Django REST Framework and React for the public catalog API and interactive catalog
 
 ## Local setup
 
 1. Create and activate a virtual environment.
 2. Install dependencies with `pip install -r requirements-dev.txt`.
 3. Optionally set `DJANGO_SECRET_KEY` in your shell for local development; Django does not automatically load `.env` files.
-4. Install frontend dependencies with `npm ci`, then compile Sass with `npm run build:css`.
+4. Install frontend dependencies with `npm ci`, then build storefront assets with `npm run build`.
 5. Run `python manage.py migrate` and `python manage.py runserver`.
 6. Visit `http://127.0.0.1:8000/`.
 
@@ -31,6 +32,7 @@ The local development settings use SQLite and a development-only key by default.
 ## Product catalog
 
 - Browse active products at `/catalog/`; search, filter by category, availability, and price, sort results, and paginate.
+- The catalog enhances progressively with React and the read-only, paginated `/api/catalog/products/` and `/api/catalog/categories/` endpoints. The server-rendered catalog remains available when JavaScript or the API is unavailable.
 - View product details at `/catalog/<slug>/`.
 - Staff manage categories, products, stock, visibility, and optional product images in Django admin.
 - Active staff receive separate emails when checkout or an admin stock edit reduces an active product in an active category from above five units to five or fewer. Restocking above the threshold allows a later alert.
@@ -85,13 +87,13 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 - Django configuration: `python manage.py check`
 - Lint and format: `pre-commit run --all-files`
 - Secret scan: included in the pre-commit hooks
-- Rebuild Sass after changing `static/scss/main.scss`: `npm run build:css`
+- Build CSS and React assets: `npm run build`
 
 ## Project structure
 
 - `config/settings/`: shared, development, and production settings
 - `accounts/`: custom user model, authentication, profile, and address flows
-- `catalog/`: product and category models, customer discovery pages, and staff admin
+- `catalog/`: product and category models, customer discovery pages, public DRF endpoints, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
 - `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
 - `payments/`: COD collection, SSLCommerz hosted checkout and refunds, verified callbacks, and staff review of high-risk payments
@@ -100,6 +102,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 - `core/`: storefront pages, contact support, and staff dashboard
 - `templates/`: shared template layout
 - `static/`: Sass source and compiled assets
+- `frontend/`: React source for the progressively enhanced catalog
 - `docs/`: curriculum coverage tracking
 
 ## Security notes
@@ -118,6 +121,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Staff dashboard with sales, order, and inventory summaries
 - [x] Order confirmation and status update emails
 - [x] Asynchronous cart updates with Fetch API and standard form fallback
+- [x] Paginated public catalog API and React-powered catalog with server-rendered fallback
 - [x] Low-stock alerts on inventory threshold crossings
 - [x] Guest support form with validated email delivery
 - [x] Cash-on-delivery payment records and staff collection workflow

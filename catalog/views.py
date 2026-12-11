@@ -1,5 +1,5 @@
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count
 from django.shortcuts import get_object_or_404, render
 
 from reviews.forms import ReviewForm
@@ -9,53 +9,13 @@ from wishlist.models import WishlistItem
 
 from .forms import ProductFilterForm
 from .models import Product
-
-PRODUCTS_PER_PAGE = 12
-SORT_ORDERS = {
-    "newest": ("-created_at", "-pk"),
-    "price_low": ("price", "name"),
-    "price_high": ("-price", "name"),
-    "name": ("name",),
-}
+from .services import PRODUCTS_PER_PAGE, get_catalog_products
 
 
 def product_list(request):
     filter_form = ProductFilterForm(request.GET or None)
-    products = Product.objects.filter(
-        is_active=True,
-        category__is_active=True,
-    ).select_related("category")
-
-    if filter_form.is_valid():
-        filters = filter_form.cleaned_data
-        query = filters.get("query")
-        category = filters.get("category")
-        availability = filters.get("availability")
-        min_price = filters.get("min_price")
-        max_price = filters.get("max_price")
-
-        if query:
-            products = products.filter(
-                Q(name__icontains=query)
-                | Q(description__icontains=query)
-                | Q(sku__icontains=query)
-            )
-        if category:
-            products = products.filter(category=category)
-        if availability == "in_stock":
-            products = products.filter(stock__gt=0)
-        elif availability == "sold_out":
-            products = products.filter(stock=0)
-        if min_price is not None:
-            products = products.filter(price__gte=min_price)
-        if max_price is not None:
-            products = products.filter(price__lte=max_price)
-
-        products = products.order_by(
-            *SORT_ORDERS.get(filters.get("sort"), SORT_ORDERS["newest"])
-        )
-    else:
-        products = products.order_by(*SORT_ORDERS["newest"])
+    filters = filter_form.cleaned_data if filter_form.is_valid() else None
+    products = get_catalog_products(filters)
 
     page_obj = Paginator(products, PRODUCTS_PER_PAGE).get_page(request.GET.get("page"))
     query_parameters = request.GET.copy()

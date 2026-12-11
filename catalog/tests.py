@@ -253,6 +253,150 @@ class CatalogTests(TestCase):
             validate_product_image_size(upload)
 
 
+class CatalogAPITests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="API home goods")
+        self.product = Product.objects.create(
+            category=self.category,
+            name="API Maple Bowl",
+            sku="API-MAPLE-BOWL",
+            description="A hand-finished wooden bowl.",
+            price=Decimal("18.50"),
+            stock=4,
+        )
+        self.products_url = reverse("catalog_api:products")
+
+    def create_product(self, category=None, **fields):
+        defaults = {
+            "category": category or self.category,
+            "name": "API Sample product",
+            "sku": "API-SAMPLE-001",
+            "description": "A useful everyday product.",
+            "price": Decimal("12.00"),
+            "stock": 5,
+        }
+        defaults.update(fields)
+        return Product.objects.create(**defaults)
+
+    def test_anonymous_product_list_returns_only_public_catalog_fields(self):
+        response = self.client.get(self.products_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["Content-Type"].startswith("application/json"))
+        product = response.json()["results"][0]
+        self.assertEqual(
+            set(product),
+            {
+                "id",
+                "name",
+                "slug",
+                "category",
+                "price",
+                "is_in_stock",
+                "image",
+                "detail_url",
+                "add_to_cart_url",
+            },
+        )
+        self.assertEqual(product["name"], self.product.name)
+        self.assertEqual(product["price"], "18.50")
+        self.assertTrue(product["is_in_stock"])
+        self.assertEqual(
+            product["detail_url"],
+            reverse("catalog:product_detail", args=[self.product.slug]),
+        )
+        self.assertEqual(
+            product["add_to_cart_url"],
+            reverse("cart:add", args=[self.product.pk]),
+        )
+
+    def test_product_filters_match_the_server_rendered_catalog(self):
+        self.create_product(
+            name="API Sold out bowl",
+            sku="API-SOLD-OUT",
+            price=Decimal("15.00"),
+            stock=0,
+        )
+        other_category = Category.objects.create(name="API accessories")
+        self.create_product(
+            category=other_category,
+            name="API Maple accessory",
+            sku="API-MAPLE-ACCESSORY",
+            price=Decimal("19.00"),
+        )
+
+        response = self.client.get(
+            self.products_url,
+            {
+                "category": self.category.pk,
+                "availability": "in_stock",
+                "min_price": "10",
+                "max_price": "20",
+                "sort": "price_high",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertEqual([item["name"] for item in results], [self.product.name])
+
+    def test_inactive_products_and_categories_are_not_exposed(self):
+        inactive_product = self.create_product(
+            name="API Hidden product",
+            sku="API-HIDDEN",
+            is_active=False,
+        )
+        inactive_category = Category.objects.create(
+            name="API inactive",
+            is_active=False,
+        )
+        self.create_product(
+            category=inactive_category,
+            name="API Archived product",
+            sku="API-ARCHIVED",
+        )
+
+        products_response = self.client.get(self.products_url)
+        category_response = self.client.get(reverse("catalog_api:categories"))
+
+        product_names = [item["name"] for item in products_response.json()["results"]]
+        category_names = [item["name"] for item in category_response.json()]
+        self.assertIn(self.category.name, category_names)
+        self.assertNotIn(inactive_product.name, product_names)
+        self.assertNotIn("API Archived product", product_names)
+        self.assertNotIn(inactive_category.name, category_names)
+
+    def test_product_list_is_paginated(self):
+        for number in range(12):
+            self.create_product(
+                name=f"API Product {number:02}",
+                sku=f"API-PAGE-{number:02}",
+            )
+
+        first_page = self.client.get(self.products_url).json()
+        second_page = self.client.get(first_page["next"]).json()
+
+        self.assertEqual(first_page["count"], 13)
+        self.assertEqual(len(first_page["results"]), 12)
+        self.assertIsNone(second_page["next"])
+        self.assertEqual(
+            [item["name"] for item in second_page["results"]],
+            [self.product.name],
+        )
+
+    def test_invalid_price_range_returns_json_validation_errors(self):
+        response = self.client.get(
+            self.products_url,
+            {"min_price": "20", "max_price": "10"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["errors"]["max_price"][0]["message"],
+            "Maximum price must be at least the minimum.",
+        )
+
+
 class CatalogAdminTests(TestCase):
     def setUp(self):
         self.category = Category.objects.create(name="Admin goods")
