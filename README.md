@@ -89,7 +89,6 @@ The Django project is organized by domain: accounts manage customers and address
 | `templates/`, `static/` | Shared templates, Sass source, and compiled assets |
 | `.github/workflows/` | CI workflow |
 | `Dockerfile`, `compose*.yaml` | Container build and development/production Compose configurations |
-| `docs/` | Curriculum coverage notes |
 
 Important data relationships are enforced by the database: an order belongs to a customer and contains order items; each order has one payment record, which may have multiple payment attempts and at most one refund record. Order items snapshot product names, SKUs, and prices, while the order snapshots shipping details. Database constraints prevent duplicate wishlist entries and duplicate reviews by the same customer for a product.
 
@@ -212,5 +211,3 @@ The Compose configuration targets a single host. CI builds the image but does no
 - SSLCommerz card details are entered on the provider-hosted page and are not stored by this application.
 - No live payment or refund has been attempted during development.
 - No license file is included in the repository; clarify reuse terms before distributing or inviting contributions.
-
-See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated by the project.
