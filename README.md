@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments and hosted SSLCommerz checkout are implemented. Refunds remain planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments, hosted SSLCommerz checkout, and full online refunds are implemented.
 
 ## Technology
 
@@ -56,7 +56,7 @@ The local development settings use SQLite and a development-only key by default.
 - Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, and `PUBLIC_SITE_URL` to enable online payments. `PUBLIC_SITE_URL` must be the public HTTPS origin with no path; the provider must be able to reach its return and `/payments/sslcommerz/ipn/` callback URLs. `SSLCOMMERZ_SANDBOX` defaults to `True`; live mode requires production settings with `DEBUG=False`.
 - Card details are entered on SSLCommerz's hosted page, not stored by this app. Return/IPN data is not trusted by itself: the app verifies the transaction server-to-server and checks its merchant transaction ID, amount, currency, and risk level before updating an order. High-risk transactions remain under review until staff approve them in Django admin.
 - Each new order stores a BDT payment record; staff can mark pending COD payments as collected from the Payments section in Django admin. Customers can view the payment method, amount, and status in order details. Cancelling a pending order cancels its pending payment record when no online attempt is active.
-- Gateway calls are mocked in automated tests; no live provider transaction or credentials are required.
+- Staff can request a confirmed full SSLCommerz refund from Django admin and refresh its status against the provider. The payment is marked Refunded only after provider confirmation; partial and COD refunds are not supported. Gateway requests are mocked in automated tests; no live transaction or credentials are required.
 
 ## Wishlist and reviews
 
@@ -93,7 +93,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
 - `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
-- `payments/`: COD collection, SSLCommerz hosted checkout, verified callbacks, and staff review of high-risk payments
+- `payments/`: COD collection, SSLCommerz hosted checkout and refunds, verified callbacks, and staff review of high-risk payments
 - `wishlist/`: customer-owned saved products
 - `reviews/`: verified-purchase reviews and moderation
 - `core/`: storefront pages, contact support, and staff dashboard
@@ -120,6 +120,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Guest support form with validated email delivery
 - [x] Cash-on-delivery payment records and staff collection workflow
 - [x] SSLCommerz hosted checkout, server-verified callbacks, retries, and high-risk payment review
-- [ ] Refund workflow, CI, and deployment
+- [x] Staff-confirmed full SSLCommerz refunds with provider status reconciliation
+- [ ] CI and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.

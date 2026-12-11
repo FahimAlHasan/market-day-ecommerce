@@ -13,6 +13,7 @@ class Payment(models.Model):
         PAID = "paid", "Paid"
         CANCELLED = "cancelled", "Cancelled"
         REVIEW = "review", "Under review"
+        REFUNDED = "refunded", "Refunded"
 
     order = models.OneToOneField(
         "orders.Order",
@@ -59,6 +60,7 @@ class PaymentAttempt(models.Model):
         related_name="attempts",
     )
     transaction_id = models.CharField(max_length=30, unique=True)
+    bank_transaction_id = models.CharField(max_length=50, blank=True)
     session_key = models.CharField(max_length=50, blank=True)
     checkout_url = models.URLField(max_length=512, blank=True)
     validation_id = models.CharField(max_length=50, blank=True)
@@ -91,3 +93,56 @@ class PaymentAttempt(models.Model):
 
     def __str__(self):
         return f"{self.transaction_id} ({self.get_status_display()})"
+
+
+class PaymentRefund(models.Model):
+    class Status(models.TextChoices):
+        INITIATING = "initiating", "Initiating"
+        PROCESSING = "processing", "Processing"
+        REFUNDED = "refunded", "Refunded"
+        FAILED = "failed", "Failed"
+        REVIEW = "review", "Needs review"
+
+    payment = models.OneToOneField(
+        Payment,
+        on_delete=models.PROTECT,
+        related_name="refund",
+    )
+    payment_attempt = models.ForeignKey(
+        PaymentAttempt,
+        on_delete=models.PROTECT,
+        related_name="refunds",
+    )
+    refund_transaction_id = models.CharField(max_length=30, unique=True)
+    refund_reference_id = models.CharField(max_length=50, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    remarks = models.CharField(max_length=255)
+    error_reason = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.INITIATING,
+        db_index=True,
+    )
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="initiated_payment_refunds",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = (
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="payments_refund_amount_positive",
+            ),
+        )
+
+    def __str__(self):
+        return f"Refund {self.refund_transaction_id} ({self.get_status_display()})"

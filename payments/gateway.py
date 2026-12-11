@@ -185,3 +185,50 @@ def query_transaction(transaction_id):
             "SSLCommerz returned an invalid transaction response."
         )
     return result
+
+
+def initiate_refund(
+    bank_transaction_id,
+    refund_transaction_id,
+    amount,
+    remarks,
+):
+    store_id, store_passwd, base_url = _configuration()
+    query = urlencode(
+        {
+            "bank_tran_id": bank_transaction_id,
+            "refund_trans_id": refund_transaction_id,
+            "refund_amount": amount,
+            "refund_remarks": remarks,
+            "store_id": store_id,
+            "store_passwd": store_passwd,
+            "v": "1",
+            "format": "json",
+        }
+    )
+    result = _request_json(
+        f"{base_url}/validator/api/merchantTransIDvalidationAPI.php?{query}"
+    )
+    if not isinstance(result, dict):
+        raise SSLCommerzResponseError("SSLCommerz returned an invalid refund response.")
+    return result
+
+
+def query_refund(refund_reference_id):
+    store_id, store_passwd, base_url = _configuration()
+    query = urlencode(
+        {
+            "refund_ref_id": refund_reference_id,
+            "store_id": store_id,
+            "store_passwd": store_passwd,
+            "format": "json",
+        }
+    )
+    result = _request_json(
+        f"{base_url}/validator/api/merchantTransIDvalidationAPI.php?{query}"
+    )
+    if not isinstance(result, dict):
+        raise SSLCommerzResponseError(
+            "SSLCommerz returned an invalid refund status response."
+        )
+    return result

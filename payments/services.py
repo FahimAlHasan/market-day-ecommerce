@@ -15,12 +15,14 @@ from .gateway import (
     SSLCommerzResponseError,
     SSLCommerzSessionRejected,
     create_session,
+    initiate_refund,
+    query_refund,
     query_transaction,
     validate_configuration,
     validate_public_site_url,
     validate_transaction,
 )
-from .models import Payment, PaymentAttempt
+from .models import Payment, PaymentAttempt, PaymentRefund
 
 
 @transaction.atomic
@@ -277,6 +279,11 @@ def process_sslcommerz_notification(transaction_id, validation_id=""):
     provider_status = _validated_provider_status(attempt, validation)
     returned_validation_id = validation.get("val_id") or validation_id
     risk_level = str(validation.get("risk_level", ""))
+    bank_transaction_id = validation.get("bank_tran_id") or ""
+    if not isinstance(bank_transaction_id, str) or len(bank_transaction_id) > 50:
+        raise SSLCommerzResponseError(
+            "The payment provider returned an invalid bank transaction ID."
+        )
 
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=attempt.payment.order_id)
@@ -292,10 +299,12 @@ def process_sslcommerz_notification(transaction_id, validation_id=""):
                 else PaymentAttempt.Status.FAILED
             )
             attempt.validation_id = returned_validation_id or ""
+            attempt.bank_transaction_id = bank_transaction_id
             attempt.save(
                 update_fields=(
                     "status",
                     "validation_id",
+                    "bank_transaction_id",
                     "updated_at",
                 )
             )
@@ -310,6 +319,7 @@ def process_sslcommerz_notification(transaction_id, validation_id=""):
             return attempt
 
         attempt.validation_id = returned_validation_id or ""
+        attempt.bank_transaction_id = bank_transaction_id
         if risk_level != "0":
             _cancel_other_active_attempts(payment, attempt)
             attempt.status = PaymentAttempt.Status.REVIEW
@@ -320,6 +330,7 @@ def process_sslcommerz_notification(transaction_id, validation_id=""):
                 update_fields=(
                     "status",
                     "validation_id",
+                    "bank_transaction_id",
                     "updated_at",
                 )
             )
@@ -339,6 +350,7 @@ def process_sslcommerz_notification(transaction_id, validation_id=""):
                 update_fields=(
                     "status",
                     "validation_id",
+                    "bank_transaction_id",
                     "updated_at",
                 )
             )
@@ -401,3 +413,233 @@ def approve_reviewed_payment(attempt_id, reviewer):
         order.save(update_fields=("status", "updated_at"))
         queue_order_status_update(order.pk, previous_status, order.status)
     return payment
+
+
+def _refund_error_reason(result, fallback):
+    reason = result.get("errorReason", "")
+    return reason[:255] if isinstance(reason, str) and reason else fallback
+
+
+def initiate_full_sslcommerz_refund(payment_id, initiated_by, remarks):
+    validate_configuration()
+    if not isinstance(remarks, str) or not remarks.strip() or len(remarks) > 255:
+        raise ValidationError("Enter a refund reason of 1 to 255 characters.")
+
+    order_id = Payment.objects.values_list("order_id", flat=True).get(pk=payment_id)
+    with transaction.atomic():
+        Order.objects.select_for_update().get(pk=order_id)
+        payment = Payment.objects.select_for_update().get(pk=payment_id)
+        if (
+            payment.method != Payment.Method.SSLCOMMERZ
+            or payment.status != Payment.Status.PAID
+        ):
+            raise ValidationError(
+                "Only paid SSLCommerz payments can be refunded through this workflow."
+            )
+
+        payment_attempt = (
+            PaymentAttempt.objects.select_for_update()
+            .filter(
+                payment=payment,
+                status=PaymentAttempt.Status.PAID,
+            )
+            .order_by("-updated_at", "-pk")
+            .first()
+        )
+        if payment_attempt is None or not payment_attempt.bank_transaction_id:
+            raise ValidationError(
+                "A verified SSLCommerz bank transaction ID is required for refund."
+            )
+
+        refund = (
+            PaymentRefund.objects.select_for_update().filter(payment=payment).first()
+        )
+        if refund:
+            if refund.status in (
+                PaymentRefund.Status.PROCESSING,
+                PaymentRefund.Status.REFUNDED,
+            ) or (
+                refund.status == PaymentRefund.Status.REVIEW
+                and refund.refund_reference_id
+            ):
+                raise ValidationError(
+                    "This refund is already in progress or needs a status check."
+                )
+            refund.payment_attempt = payment_attempt
+            refund.amount = payment.amount
+            refund.remarks = remarks.strip()
+            refund.status = PaymentRefund.Status.INITIATING
+            refund.initiated_by = initiated_by
+            refund.error_reason = ""
+            refund.save(
+                update_fields=(
+                    "payment_attempt",
+                    "amount",
+                    "remarks",
+                    "status",
+                    "initiated_by",
+                    "error_reason",
+                    "updated_at",
+                )
+            )
+        else:
+            refund = PaymentRefund.objects.create(
+                payment=payment,
+                payment_attempt=payment_attempt,
+                refund_transaction_id=uuid4().hex[:30].upper(),
+                amount=payment.amount,
+                remarks=remarks.strip(),
+                initiated_by=initiated_by,
+            )
+
+        bank_transaction_id = payment_attempt.bank_transaction_id
+
+    try:
+        result = initiate_refund(
+            bank_transaction_id,
+            refund.refund_transaction_id,
+            f"{refund.amount:.2f}",
+            refund.remarks,
+        )
+    except SSLCommerzError as error:
+        PaymentRefund.objects.filter(pk=refund.pk).update(
+            status=PaymentRefund.Status.REVIEW,
+            error_reason=str(error)[:255],
+            updated_at=timezone.now(),
+        )
+        raise
+
+    provider_status = str(result.get("status", "")).lower()
+    returned_reference_id = result.get("refund_ref_id", "")
+    returned_bank_transaction_id = result.get("bank_tran_id", "")
+    returned_refund_transaction_id = result.get("refund_trans_id", "")
+    valid_reference_id = (
+        isinstance(returned_reference_id, str)
+        and bool(returned_reference_id)
+        and len(returned_reference_id) <= 50
+    )
+    identifiers_match = returned_bank_transaction_id == bank_transaction_id and (
+        not returned_refund_transaction_id
+        or returned_refund_transaction_id == refund.refund_transaction_id
+    )
+
+    if provider_status == "failed":
+        status = PaymentRefund.Status.FAILED
+        error_reason = _refund_error_reason(result, "SSLCommerz declined the refund.")
+    elif (
+        provider_status in {"success", "processing"}
+        and identifiers_match
+        and valid_reference_id
+    ):
+        status = PaymentRefund.Status.PROCESSING
+        error_reason = ""
+    else:
+        status = PaymentRefund.Status.REVIEW
+        error_reason = "SSLCommerz returned an unverified refund response."
+
+    with transaction.atomic():
+        refund = PaymentRefund.objects.select_for_update().get(pk=refund.pk)
+        refund.status = status
+        refund.refund_reference_id = (
+            returned_reference_id
+            if status in (PaymentRefund.Status.PROCESSING, PaymentRefund.Status.REVIEW)
+            and valid_reference_id
+            else ""
+        )
+        refund.error_reason = error_reason
+        refund.save(
+            update_fields=(
+                "status",
+                "refund_reference_id",
+                "error_reason",
+                "updated_at",
+            )
+        )
+    return refund
+
+
+def refresh_sslcommerz_refund(refund_id):
+    refund_snapshot = PaymentRefund.objects.select_related(
+        "payment",
+        "payment_attempt",
+    ).get(pk=refund_id)
+    if refund_snapshot.status == PaymentRefund.Status.REFUNDED:
+        return refund_snapshot
+    if (
+        refund_snapshot.status
+        not in (PaymentRefund.Status.PROCESSING, PaymentRefund.Status.REVIEW)
+        or not refund_snapshot.refund_reference_id
+    ):
+        raise ValidationError(
+            "Only refunds with an SSLCommerz reference can be checked."
+        )
+
+    result = query_refund(refund_snapshot.refund_reference_id)
+    returned_reference_id = result.get("refund_ref_id", "")
+    returned_bank_transaction_id = result.get("bank_tran_id", "")
+    returned_transaction_id = result.get("tran_id", "")
+    identifiers_match = (
+        returned_reference_id == refund_snapshot.refund_reference_id
+        and returned_bank_transaction_id
+        == refund_snapshot.payment_attempt.bank_transaction_id
+        and (
+            not returned_transaction_id
+            or returned_transaction_id == refund_snapshot.payment_attempt.transaction_id
+        )
+    )
+    provider_status = str(result.get("status", "")).lower()
+
+    if not identifiers_match:
+        status = PaymentRefund.Status.REVIEW
+        error_reason = "SSLCommerz returned mismatched refund details."
+    elif provider_status == "refunded":
+        status = PaymentRefund.Status.REFUNDED
+        error_reason = ""
+    elif provider_status == "processing":
+        status = PaymentRefund.Status.PROCESSING
+        error_reason = ""
+    elif provider_status == "failed":
+        status = PaymentRefund.Status.FAILED
+        error_reason = _refund_error_reason(
+            result, "SSLCommerz did not complete the refund."
+        )
+    else:
+        status = PaymentRefund.Status.REVIEW
+        error_reason = "SSLCommerz returned an unknown refund status."
+
+    order_id = Payment.objects.values_list(
+        "order_id",
+        flat=True,
+    ).get(pk=refund_snapshot.payment_id)
+    with transaction.atomic():
+        Order.objects.select_for_update().get(pk=order_id)
+        payment = Payment.objects.select_for_update().get(
+            pk=refund_snapshot.payment_id,
+        )
+        refund = PaymentRefund.objects.select_for_update().get(pk=refund_id)
+        if refund.status == PaymentRefund.Status.REFUNDED:
+            return refund
+        if status == PaymentRefund.Status.REFUNDED:
+            if payment.status not in (Payment.Status.PAID, Payment.Status.REFUNDED):
+                refund.status = PaymentRefund.Status.REVIEW
+                refund.error_reason = (
+                    "The local payment status changed before refund confirmation."
+                )
+            else:
+                payment.status = Payment.Status.REFUNDED
+                payment.save(update_fields=("status", "updated_at"))
+                refund.status = PaymentRefund.Status.REFUNDED
+                refund.completed_at = timezone.now()
+                refund.error_reason = ""
+        else:
+            refund.status = status
+            refund.error_reason = error_reason
+        refund.save(
+            update_fields=(
+                "status",
+                "completed_at",
+                "error_reason",
+                "updated_at",
+            )
+        )
+        return refund

@@ -23,10 +23,10 @@ Update this checklist when a concept is implemented and tested.
 - [x] Validated public support form with email delivery and failure feedback
 - [x] Order-linked payment records, COD collection transitions, and staff-only admin workflow
 - [x] Hosted SSLCommerz checkout, idempotent payment attempts, server-verified callbacks, and high-risk review
+- [x] Staff-confirmed full refunds with provider status reconciliation and database-backed audit history
 
 ## Planned
 
-- [ ] Refund workflow for online payments
 - [ ] JavaScript and Fetch API for asynchronous cart updates
 - [ ] Django REST Framework and selected React interfaces
 - [ ] CI, deployment, and production operations

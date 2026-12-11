@@ -12,7 +12,7 @@ from cart.cart import (
     CHECKOUT_TOKEN_SESSION_KEY,
     Cart,
 )
-from payments.models import Payment, PaymentAttempt
+from payments.models import Payment, PaymentAttempt, PaymentRefund
 
 from .forms import CheckoutForm
 from .models import Order
@@ -141,6 +141,7 @@ def order_detail(request, order_number):
         user=request.user,
     )
     payment = getattr(order, "payment", None)
+    refund = PaymentRefund.objects.filter(payment=payment).first() if payment else None
     latest_attempt = None
     if payment and payment.method == Payment.Method.SSLCOMMERZ:
         latest_attempt = next(iter(payment.attempts.all()), None)
@@ -173,6 +174,7 @@ def order_detail(request, order_number):
                 not in (
                     Payment.Status.PAID,
                     Payment.Status.REVIEW,
+                    Payment.Status.REFUNDED,
                 )
                 and (
                     payment.method != Payment.Method.SSLCOMMERZ
@@ -188,6 +190,7 @@ def order_detail(request, order_number):
         {
             "order": order,
             "gateway_attempt": latest_attempt,
+            "payment_refund": refund,
             "can_start_gateway_payment": can_start_gateway_payment,
             "can_cancel_order": can_cancel_order,
         },

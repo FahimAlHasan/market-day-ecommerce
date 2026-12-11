@@ -12,7 +12,7 @@ from django.urls import reverse
 from accounts.models import Address
 from cart.cart import CART_SESSION_KEY
 from catalog.models import Category, Product
-from payments.models import Payment
+from payments.models import Payment, PaymentAttempt, PaymentRefund
 
 from .admin import OrderAdmin, OrderAdminForm
 from .models import Order, OrderItem
@@ -589,6 +589,46 @@ class OrderStatusNotificationTests(TestCase):
         self.assertIn(Order.Status.PAID, paid_choices)
         self.assertNotIn(Order.Status.PENDING, paid_choices)
         self.assertEqual(payment.status, Payment.Status.PAID)
+
+    def test_order_admin_cannot_ship_during_refund_or_reset_a_refunded_order(self):
+        payment = Payment.objects.create(
+            order=self.order,
+            method=Payment.Method.SSLCOMMERZ,
+            amount=Decimal("20.00"),
+            status=Payment.Status.PAID,
+        )
+        attempt = PaymentAttempt.objects.create(
+            payment=payment,
+            transaction_id=uuid4().hex[:30].upper(),
+            bank_transaction_id="bank-tx-1",
+            status=PaymentAttempt.Status.PAID,
+        )
+        PaymentRefund.objects.create(
+            payment=payment,
+            payment_attempt=attempt,
+            refund_transaction_id=uuid4().hex[:30].upper(),
+            amount=payment.amount,
+            remarks="Customer return",
+            status=PaymentRefund.Status.PROCESSING,
+        )
+
+        pending_form = OrderAdminForm(instance=self.order)
+        pending_choices = dict(pending_form.fields["status"].choices)
+        self.assertNotIn(Order.Status.SHIPPED, pending_choices)
+        self.assertNotIn(Order.Status.DELIVERED, pending_choices)
+
+        payment.status = Payment.Status.REFUNDED
+        payment.save(update_fields=("status",))
+        refund = payment.refund
+        refund.status = PaymentRefund.Status.REFUNDED
+        refund.save(update_fields=("status",))
+        self.order.status = Order.Status.DELIVERED
+        self.order.save(update_fields=("status",))
+
+        refunded_form = OrderAdminForm(instance=self.order)
+        refunded_choices = dict(refunded_form.fields["status"].choices)
+        self.assertNotIn(Order.Status.PAID, refunded_choices)
+        self.assertNotIn(Order.Status.PENDING, refunded_choices)
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_staff_status_change_sends_email_after_commit(self):

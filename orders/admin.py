@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 
-from payments.models import Payment
+from payments.models import Payment, PaymentRefund
 
 from .models import Order, OrderItem
 from .notifications import queue_order_status_update
@@ -24,6 +24,14 @@ class OrderAdminForm(forms.ModelForm):
                 if self.instance.pk
                 else False
             )
+            has_settled_payment = (
+                Payment.objects.filter(
+                    order_id=self.instance.pk,
+                    status__in=(Payment.Status.PAID, Payment.Status.REFUNDED),
+                ).exists()
+                if self.instance.pk
+                else False
+            )
             has_unsettled_online_payment = (
                 Payment.objects.filter(
                     order_id=self.instance.pk,
@@ -33,6 +41,19 @@ class OrderAdminForm(forms.ModelForm):
                 if self.instance.pk
                 else False
             )
+            has_active_refund = (
+                PaymentRefund.objects.filter(
+                    payment__order_id=self.instance.pk,
+                    status__in=(
+                        PaymentRefund.Status.INITIATING,
+                        PaymentRefund.Status.PROCESSING,
+                        PaymentRefund.Status.REVIEW,
+                    ),
+                ).exists()
+                if self.instance.pk
+                else False
+            )
+            has_unsettled_online_payment |= has_active_refund
             self.fields["status"].choices = [
                 choice
                 for choice in Order.Status.choices
@@ -46,7 +67,7 @@ class OrderAdminForm(forms.ModelForm):
                     choice[0] != Order.Status.PENDING
                     or (
                         self.instance.status != Order.Status.PAID
-                        and not has_paid_payment
+                        and not has_settled_payment
                     )
                 )
                 and (

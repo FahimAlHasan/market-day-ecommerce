@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  <h1>Confirm full refund</h1>
+  <p>
+    This will request a full refund of {{ payment.currency }} {{ payment.amount|floatformat:2 }}
+    for order {{ payment.order.order_number }}. The refund is not complete until
+    SSLCommerz confirms it.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ action_name }}">
+    <input type="hidden" name="index" value="{{ index }}">
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ payment.pk }}">
+    <div>
+      <label for="refund-remarks">Refund reason</label>
+      <input
+        id="refund-remarks"
+        name="refund_remarks"
+        type="text"
+        maxlength="255"
+        required
+      >
+    </div>
+    <div class="submit-row">
+      <button type="submit" name="confirm_refund" value="yes" class="default">
+        Request full refund
+      </button>
+      <a href="{% url 'admin:payments_payment_changelist' %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

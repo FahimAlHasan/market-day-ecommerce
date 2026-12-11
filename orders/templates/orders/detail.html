@@ -60,6 +60,10 @@
               Latest online attempt: {{ gateway_attempt.get_status_display }}
             </p>
           {% endif %}
+          {% if payment_refund %}
+            <p class="small text-secondary mt-2 mb-0">
+              Full refund: {{ payment_refund.get_status_display }} ({{ order.payment.currency }} {{ payment_refund.amount|floatformat:2 }})
+            </p>
           {% endif %}
         {% else %}
           <p class="text-secondary mb-0">Payment details are not recorded for this order.</p>

@@ -158,6 +158,7 @@ def cancel_order(order_id, user):
         if payment and payment.status in {
             Payment.Status.PAID,
             Payment.Status.REVIEW,
+            Payment.Status.REFUNDED,
         }:
             raise ValidationError("Paid or reviewed payments cannot be cancelled.")
         if (
