@@ -12,6 +12,7 @@ from cart.cart import (
     CHECKOUT_TOKEN_SESSION_KEY,
     Cart,
 )
+from payments.models import Payment, PaymentAttempt
 
 from .forms import CheckoutForm
 from .models import Order
@@ -91,6 +92,7 @@ def checkout(request):
                         form.cleaned_data["address"].pk,
                         items,
                         form.cleaned_data["checkout_token"],
+                        payment_method=form.cleaned_data["payment_method"],
                     )
                 except ValidationError as error:
                     form.add_error(None, error.messages[0])
@@ -131,11 +133,65 @@ def order_list(request):
 @login_required
 def order_detail(request, order_number):
     order = get_object_or_404(
-        Order.objects.select_related("payment").prefetch_related("items"),
+        Order.objects.select_related("payment").prefetch_related(
+            "items",
+            "payment__attempts",
+        ),
         order_number=order_number,
         user=request.user,
     )
-    return render(request, "orders/detail.html", {"order": order})
+    payment = getattr(order, "payment", None)
+    latest_attempt = None
+    if payment and payment.method == Payment.Method.SSLCOMMERZ:
+        latest_attempt = next(iter(payment.attempts.all()), None)
+
+    active_attempt_statuses = {
+        PaymentAttempt.Status.INITIATING,
+        PaymentAttempt.Status.PENDING,
+        PaymentAttempt.Status.REVIEW,
+    }
+    can_start_gateway_payment = bool(
+        payment
+        and payment.method == Payment.Method.SSLCOMMERZ
+        and payment.status == Payment.Status.PENDING
+        and (
+            latest_attempt is None
+            or latest_attempt.status
+            in (PaymentAttempt.Status.FAILED, PaymentAttempt.Status.CANCELLED)
+            or (
+                latest_attempt.status == PaymentAttempt.Status.PENDING
+                and latest_attempt.checkout_url
+            )
+        )
+    )
+    can_cancel_order = bool(
+        order.status == Order.Status.PENDING
+        and (
+            payment is None
+            or (
+                payment.status
+                not in (
+                    Payment.Status.PAID,
+                    Payment.Status.REVIEW,
+                )
+                and (
+                    payment.method != Payment.Method.SSLCOMMERZ
+                    or latest_attempt is None
+                    or latest_attempt.status not in active_attempt_statuses
+                )
+            )
+        )
+    )
+    return render(
+        request,
+        "orders/detail.html",
+        {
+            "order": order,
+            "gateway_attempt": latest_attempt,
+            "can_start_gateway_payment": can_start_gateway_payment,
+            "can_cancel_order": can_cancel_order,
+        },
+    )
 
 
 @login_required

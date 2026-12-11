@@ -24,6 +24,15 @@ class OrderAdminForm(forms.ModelForm):
                 if self.instance.pk
                 else False
             )
+            has_unsettled_online_payment = (
+                Payment.objects.filter(
+                    order_id=self.instance.pk,
+                    method=Payment.Method.SSLCOMMERZ,
+                    status__in=(Payment.Status.PENDING, Payment.Status.REVIEW),
+                ).exists()
+                if self.instance.pk
+                else False
+            )
             self.fields["status"].choices = [
                 choice
                 for choice in Order.Status.choices
@@ -39,6 +48,10 @@ class OrderAdminForm(forms.ModelForm):
                         self.instance.status != Order.Status.PAID
                         and not has_paid_payment
                     )
+                )
+                and (
+                    choice[0] not in (Order.Status.SHIPPED, Order.Status.DELIVERED)
+                    or not has_unsettled_online_payment
                 )
             ]
 

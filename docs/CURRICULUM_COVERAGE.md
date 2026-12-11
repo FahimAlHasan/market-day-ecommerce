@@ -22,10 +22,11 @@ Update this checklist when a concept is implemented and tested.
 - [x] Threshold-based low-stock emails sent after committed inventory changes
 - [x] Validated public support form with email delivery and failure feedback
 - [x] Order-linked payment records, COD collection transitions, and staff-only admin workflow
+- [x] Hosted SSLCommerz checkout, idempotent payment attempts, server-verified callbacks, and high-risk review
 
 ## Planned
 
+- [ ] Refund workflow for online payments
 - [ ] JavaScript and Fetch API for asynchronous cart updates
-- [ ] Online payment callback verification and refund workflow
 - [ ] Django REST Framework and selected React interfaces
 - [ ] CI, deployment, and production operations

@@ -55,17 +55,33 @@
           <p class="mb-1"><strong>Method:</strong> {{ order.payment.get_method_display }}</p>
           <p class="mb-1"><strong>Status:</strong> {{ order.payment.get_status_display }}</p>
           <p class="mb-0"><strong>Amount:</strong> {{ order.payment.currency }} {{ order.payment.amount|floatformat:2 }}</p>
+          {% if gateway_attempt %}
+            <p class="small text-secondary mt-2 mb-0">
+              Latest online attempt: {{ gateway_attempt.get_status_display }}
+            </p>
+          {% endif %}
+          {% endif %}
         {% else %}
           <p class="text-secondary mb-0">Payment details are not recorded for this order.</p>
         {% endif %}
       </div>
+      {% if can_start_gateway_payment %}
+        <form method="post" action="{% url 'payments:start' order.order_number %}" class="mb-3">
+          {% csrf_token %}
+          <button class="btn btn-dark rounded-pill px-4" type="submit">
+            {% if gateway_attempt and gateway_attempt.checkout_url %}Continue secure payment{% elif gateway_attempt %}Retry online payment{% else %}Pay securely with SSLCommerz{% endif %}
+          </button>
+        </form>
+      {% elif gateway_attempt and gateway_attempt.status == "initiating" %}
+        <p class="text-secondary small">Payment session status is being confirmed. Do not start another payment yet.</p>
+      {% endif %}
       <div class="cart-summary rounded-4 p-4">
         <div class="d-flex justify-content-between">
           <span>Order total</span>
           <strong>৳{{ order.total }}</strong>
         </div>
       </div>
-      {% if order.status == "pending" %}
+      {% if can_cancel_order %}
         <form method="post" action="{% url 'orders:cancel' order.order_number %}" class="mt-3">
           {% csrf_token %}
           <button class="btn btn-outline-danger rounded-pill px-4" type="submit">Cancel order</button>

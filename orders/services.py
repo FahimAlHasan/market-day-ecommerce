@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import partial
 
 from django.core.exceptions import ValidationError
@@ -7,13 +8,17 @@ from django.db.models import F
 from accounts.models import Address
 from catalog.models import Product
 from catalog.notifications import queue_low_stock_alert
-from payments.models import Payment
+from payments.constants import (
+    SSLCOMMERZ_MAX_AMOUNT,
+    SSLCOMMERZ_MIN_AMOUNT,
+)
+from payments.models import Payment, PaymentAttempt
 
 from .models import Order, OrderItem
 from .notifications import queue_order_status_update, send_order_confirmation
 
 
-def _create_order(user, address_id, cart_items, checkout_token):
+def _create_order(user, address_id, cart_items, checkout_token, payment_method):
     with transaction.atomic():
         existing_order = Order.objects.filter(
             user=user,
@@ -56,6 +61,19 @@ def _create_order(user, address_id, cart_items, checkout_token):
                     f"Only {product.stock} unit(s) of {product.name} are in stock."
                 )
 
+        if payment_method not in Payment.Method.values:
+            raise ValidationError("Select a supported payment method.")
+        order_total = sum(
+            (product.price * quantities[product.pk] for product in products),
+            Decimal("0.00"),
+        )
+        if payment_method == Payment.Method.SSLCOMMERZ and not (
+            SSLCOMMERZ_MIN_AMOUNT <= order_total <= SSLCOMMERZ_MAX_AMOUNT
+        ):
+            raise ValidationError(
+                "SSLCommerz payments must be between BDT 10.00 and BDT 500,000.00."
+            )
+
         order = Order.objects.create(
             checkout_token=checkout_token,
             user=user,
@@ -84,8 +102,8 @@ def _create_order(user, address_id, cart_items, checkout_token):
         )
         Payment.objects.create(
             order=order,
-            method=Payment.Method.CASH_ON_DELIVERY,
-            amount=order.total,
+            method=payment_method,
+            amount=order_total,
         )
         for product in products:
             previous_stock = product.stock
@@ -99,9 +117,21 @@ def _create_order(user, address_id, cart_items, checkout_token):
         return order
 
 
-def place_order(user, address_id, cart_items, checkout_token):
+def place_order(
+    user,
+    address_id,
+    cart_items,
+    checkout_token,
+    payment_method=Payment.Method.CASH_ON_DELIVERY,
+):
     try:
-        return _create_order(user, address_id, cart_items, checkout_token)
+        return _create_order(
+            user,
+            address_id,
+            cart_items,
+            checkout_token,
+            payment_method,
+        )
     except Address.DoesNotExist as error:
         raise ValidationError(
             "The selected shipping address is no longer available."
@@ -125,8 +155,25 @@ def cancel_order(order_id, user):
             raise ValidationError("Only pending orders can be cancelled.")
 
         payment = Payment.objects.select_for_update().filter(order=order).first()
-        if payment and payment.status == Payment.Status.PAID:
-            raise ValidationError("Paid orders cannot be cancelled.")
+        if payment and payment.status in {
+            Payment.Status.PAID,
+            Payment.Status.REVIEW,
+        }:
+            raise ValidationError("Paid or reviewed payments cannot be cancelled.")
+        if (
+            payment
+            and payment.method == Payment.Method.SSLCOMMERZ
+            and payment.attempts.filter(
+                status__in=(
+                    PaymentAttempt.Status.INITIATING,
+                    PaymentAttempt.Status.PENDING,
+                    PaymentAttempt.Status.REVIEW,
+                )
+            ).exists()
+        ):
+            raise ValidationError(
+                "An online payment is still in progress or under review."
+            )
 
         items = list(order.items.select_related("product").order_by("product_id"))
         products = list(

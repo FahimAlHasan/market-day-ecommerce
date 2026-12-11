@@ -74,12 +74,18 @@ class CheckoutAndOrderTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.context["form"].initial["checkout_token"]
 
-    def submit_checkout(self, token, address=None):
+    def submit_checkout(
+        self,
+        token,
+        address=None,
+        payment_method=Payment.Method.CASH_ON_DELIVERY,
+    ):
         return self.client.post(
             reverse("orders:checkout"),
             {
                 "address": (address or self.address).pk,
                 "checkout_token": token,
+                "payment_method": payment_method,
             },
         )
 
@@ -157,7 +163,10 @@ class CheckoutAndOrderTests(TestCase):
         response = self.client.get(reverse("orders:checkout"))
 
         self.assertContains(response, "Cash on Delivery")
-        self.assertContains(response, "Pay in cash when your order arrives.")
+        self.assertContains(
+            response,
+            "Choose Cash on Delivery to pay in cash when your order arrives",
+        )
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_successful_checkout_sends_order_confirmation_after_commit(self):
@@ -187,7 +196,7 @@ class CheckoutAndOrderTests(TestCase):
                 "checkout_token": token,
                 "price": "0.01",
                 "total": "0.02",
-                "payment_method": "online",
+                "payment_method": Payment.Method.CASH_ON_DELIVERY,
             },
         )
 
@@ -195,6 +204,103 @@ class CheckoutAndOrderTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(order.total, Decimal("51.00"))
         self.assertEqual(order.payment.method, Payment.Method.CASH_ON_DELIVERY)
+
+    def test_unavailable_payment_method_is_rejected(self):
+        token = self.get_checkout_token()
+
+        response = self.client.post(
+            reverse("orders:checkout"),
+            {
+                "address": self.address.pk,
+                "checkout_token": token,
+                "payment_method": "bogus",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("payment_method", response.context["form"].errors)
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    def test_online_payment_requires_provider_configuration(self):
+        token = self.get_checkout_token()
+
+        response = self.submit_checkout(
+            token,
+            payment_method=Payment.Method.SSLCOMMERZ,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "SSLCommerz credentials are not configured.")
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    @override_settings(
+        SSLCOMMERZ_STORE_ID="sandbox-store",
+        SSLCOMMERZ_STORE_PASSWD="sandbox-password",
+        PUBLIC_SITE_URL="http://shop.example",
+    )
+    def test_online_checkout_requires_a_public_https_origin(self):
+        token = self.get_checkout_token()
+
+        response = self.submit_checkout(
+            token,
+            payment_method=Payment.Method.SSLCOMMERZ,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "PUBLIC_SITE_URL must be a public HTTPS origin",
+        )
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
+
+    @override_settings(
+        SSLCOMMERZ_STORE_ID="sandbox-store",
+        SSLCOMMERZ_STORE_PASSWD="sandbox-password",
+        PUBLIC_SITE_URL="https://shop.example",
+    )
+    def test_online_checkout_creates_server_priced_payment_record(self):
+        token = self.get_checkout_token()
+
+        response = self.submit_checkout(
+            token,
+            payment_method=Payment.Method.SSLCOMMERZ,
+        )
+
+        order = Order.objects.get(user=self.user)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(order.payment.method, Payment.Method.SSLCOMMERZ)
+        self.assertEqual(order.payment.amount, Decimal("51.00"))
+        self.assertContains(
+            self.client.get(reverse("orders:detail", args=[order.order_number])),
+            "Pay securely with SSLCommerz",
+        )
+
+    @override_settings(
+        SSLCOMMERZ_STORE_ID="sandbox-store",
+        SSLCOMMERZ_STORE_PASSWD="sandbox-password",
+        PUBLIC_SITE_URL="https://shop.example",
+    )
+    def test_online_checkout_rejects_amount_below_provider_minimum(self):
+        self.product.price = Decimal("4.50")
+        self.product.save(update_fields=("price",))
+        token = self.get_checkout_token()
+
+        response = self.submit_checkout(
+            token,
+            payment_method=Payment.Method.SSLCOMMERZ,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "between BDT 10.00 and BDT 500,000.00")
+        self.assertEqual(Order.objects.count(), 0)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 6)
 
     def test_stock_is_revalidated_and_cart_is_preserved_when_unavailable(self):
         token = self.get_checkout_token()

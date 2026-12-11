@@ -25,9 +25,17 @@
             {% for error in form.address.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
           <div class="mb-4">
-            <h2 class="h6 fw-semibold mb-1">Payment method</h2>
-            <p class="mb-1">Cash on Delivery</p>
-            <p class="text-secondary small mb-0">Pay in cash when your order arrives.</p>
+            {{ form.payment_method.label_tag }}
+            {% for option in form.payment_method %}
+              <div class="form-check">
+                {{ option.tag }}
+                <label class="form-check-label" for="{{ option.id_for_label }}">{{ option.choice_label }}</label>
+              </div>
+            {% endfor %}
+            {% for error in form.payment_method.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            <p class="text-secondary small mt-2 mb-0">
+              Choose Cash on Delivery to pay in cash when your order arrives, or SSLCommerz for secure hosted online payment. Online payment orders must total BDT 10.00–500,000.00.
+            </p>
           </div>
           <button class="btn btn-dark rounded-pill px-4" type="submit">Place order</button>
         </form>

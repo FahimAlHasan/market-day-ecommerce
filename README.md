@@ -1,6 +1,6 @@
 # Market Day
 
-A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, and cash-on-delivery payment records are implemented. Online payment gateways and refunds remain planned.
+A single-vendor e-commerce portfolio project built incrementally with Django. Project foundation, customer accounts, shipping addresses, product discovery, a session-based cart, checkout/order management, wishlist, moderated reviews, a staff operations dashboard, order emails, low-stock alerts, a support form, cash-on-delivery payments and hosted SSLCommerz checkout are implemented. Refunds remain planned.
 
 ## Technology
 
@@ -52,8 +52,11 @@ The local development settings use SQLite and a development-only key by default.
 - Customers can view only their own order history and details. Pending orders can be cancelled, which restores stock once.
 - Address, product name/SKU, and unit price are snapshotted on the order so later catalog or address edits do not rewrite history.
 - Duplicate checkout submissions use an idempotency token.
-- Checkout currently supports Cash on Delivery. Each new order stores a BDT payment record; staff can mark cash as collected from the Payments section in Django admin, which updates a pending order to Paid and notifies the customer.
-- Customers can view the payment method, amount, and collection status in their order details. Cancelling a pending order also cancels its pending payment record.
+- Checkout supports Cash on Delivery and SSLCommerz hosted checkout. SSLCommerz orders must total BDT 10.00–500,000.00; payment attempts have unique transaction IDs, and retries create separate attempts.
+- Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, and `PUBLIC_SITE_URL` to enable online payments. `PUBLIC_SITE_URL` must be the public HTTPS origin with no path; the provider must be able to reach its return and `/payments/sslcommerz/ipn/` callback URLs. `SSLCOMMERZ_SANDBOX` defaults to `True`; live mode requires production settings with `DEBUG=False`.
+- Card details are entered on SSLCommerz's hosted page, not stored by this app. Return/IPN data is not trusted by itself: the app verifies the transaction server-to-server and checks its merchant transaction ID, amount, currency, and risk level before updating an order. High-risk transactions remain under review until staff approve them in Django admin.
+- Each new order stores a BDT payment record; staff can mark pending COD payments as collected from the Payments section in Django admin. Customers can view the payment method, amount, and status in order details. Cancelling a pending order cancels its pending payment record when no online attempt is active.
+- Gateway calls are mocked in automated tests; no live provider transaction or credentials are required.
 
 ## Wishlist and reviews
 
@@ -73,7 +76,7 @@ The local development settings use SQLite and a development-only key by default.
 
 With Docker Compose installed, run `docker compose up --build` and visit `http://127.0.0.1:8000/`. Compose starts PostgreSQL and applies Django migrations on web-container startup. Its fallback credentials are for local development only.
 
-Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL`; `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` are also configurable. Use real SMTP credentials only through environment variables; `.env.example` contains placeholders.
+Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL`; `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` are also configurable. Use real SMTP and payment credentials only through environment variables; `.env.example` contains placeholders.
 
 ## Quality checks
 
@@ -90,7 +93,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 - `catalog/`: product and category models, customer discovery pages, and staff admin
 - `cart/`: session-backed cart operations and price/stock validation
 - `orders/`: checkout, atomic order creation, confirmation email, order history, and cancellation
-- `payments/`: order payment records and the staff cash-collection workflow
+- `payments/`: COD collection, SSLCommerz hosted checkout, verified callbacks, and staff review of high-risk payments
 - `wishlist/`: customer-owned saved products
 - `reviews/`: verified-purchase reviews and moderation
 - `core/`: storefront pages, contact support, and staff dashboard
@@ -100,7 +103,7 @@ Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL
 
 ## Security notes
 
-Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and email sender/SMTP configuration; they disable debug mode and enable secure cookies and HTTPS redirects by default. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
+Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and email sender/SMTP configuration; they disable debug mode and enable secure cookies and HTTPS redirects by default. Online payments additionally require SSLCommerz credentials and the public HTTPS `PUBLIC_SITE_URL`. Only the provider callback views are CSRF-exempt, and callback payloads must pass server-side transaction validation before payment state changes. Never use the development settings or example credentials for a public deployment. Keep `.env`, local databases, uploaded media, and generated static files out of version control.
 
 ## Current status
 
@@ -116,6 +119,7 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Low-stock alerts on inventory threshold crossings
 - [x] Guest support form with validated email delivery
 - [x] Cash-on-delivery payment records and staff collection workflow
-- [ ] Online payment gateways, refunds, CI, and deployment
+- [x] SSLCommerz hosted checkout, server-verified callbacks, retries, and high-risk payment review
+- [ ] Refund workflow, CI, and deployment
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.
