@@ -25,6 +25,20 @@ class HomePageTests(TestCase):
         self.assertContains(response, "Browse the collection")
 
 
+class HealthCheckTests(TestCase):
+    def test_health_endpoint_returns_plain_text(self):
+        response = self.client.get(reverse("core:health"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"ok")
+        self.assertEqual(response["Content-Type"], "text/plain")
+
+    def test_health_endpoint_rejects_non_get_requests(self):
+        response = self.client.post(reverse("core:health"))
+
+        self.assertEqual(response.status_code, 405)
+
+
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     SUPPORT_EMAIL="support@example.test",

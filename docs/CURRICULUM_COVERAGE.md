@@ -29,4 +29,4 @@ Update this checklist when a concept is implemented and tested.
 
 - [x] JavaScript and Fetch API for asynchronous cart updates with standard form fallback
 - [x] Django REST Framework public catalog API and React-powered catalog with server-rendered fallback
-- [ ] CI, deployment, and production operations
+- [x] CI, production container, deployment Compose configuration, and operations guidance

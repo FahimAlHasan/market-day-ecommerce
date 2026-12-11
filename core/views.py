@@ -19,9 +19,11 @@ from django.db.models import (
     Sum,
     Value,
 )
+from django.http import HttpResponse
 from django.db.models.functions import Coalesce
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from catalog.models import Product
 from orders.models import Order, OrderItem
@@ -34,6 +36,11 @@ SUPPORT_FORM_COOLDOWN_SECONDS = 60
 
 def home(request):
     return render(request, "core/home.html")
+
+
+@require_GET
+def health(request):
+    return HttpResponse("ok", content_type="text/plain")
 
 
 def contact(request):

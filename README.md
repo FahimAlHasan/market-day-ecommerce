@@ -81,10 +81,23 @@ With Docker Compose installed, run `docker compose up --build` and visit `http:/
 
 Production email requires `EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, and `SUPPORT_EMAIL`; `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` are also configurable. Use real SMTP and payment credentials only through environment variables; `.env.example` contains placeholders.
 
+## Production deployment and operations
+
+The production image runs Gunicorn as a non-root user, builds the CSS/React assets, collects them into WhiteNoise's compressed manifest storage, and writes logs to stdout/stderr. Production uses a shared database-backed cache for features such as support-form throttling. Uploaded media and PostgreSQL data use separate persistent Compose volumes.
+
+1. Copy `.env.example` to `.env`; replace every placeholder, use a unique long `DJANGO_SECRET_KEY`, set `DJANGO_ALLOWED_HOSTS` to the actual hostnames, and configure production SMTP and payment values. Never commit or bake `.env` into the image.
+2. Put a TLS-terminating reverse proxy in front of the web container. The production Compose file binds Gunicorn to `127.0.0.1:${WEB_PORT:-8000}`; the proxy must overwrite `X-Forwarded-Proto` and `X-Forwarded-Host` with trusted values. Do not expose the unencrypted Gunicorn port publicly.
+3. Point `PUBLIC_SITE_URL` and `CSRF_TRUSTED_ORIGINS` at the public HTTPS origin. HSTS is enabled by default; enable `SECURE_HSTS_INCLUDE_SUBDOMAINS` or `SECURE_HSTS_PRELOAD` only after every affected hostname is permanently HTTPS.
+4. Deploy with `docker compose -f compose.production.yaml up --build -d`. A one-shot migration service applies database migrations and creates the shared cache table before Gunicorn starts.
+5. Check readiness with `docker compose -f compose.production.yaml ps` and inspect logs with `docker compose -f compose.production.yaml logs -f web`.
+
+Before schema-changing releases, take an encrypted, access-controlled backup of PostgreSQL and uploaded media; routinely test restoration. The included CI workflow runs tests, static checks, asset builds, production Django checks, Compose validation, and a production image build on pushes and pull requests. It does not publish or deploy images automatically. Single-host Compose storage is not a substitute for managed backups or shared object storage when scaling beyond one host.
+
 ## Quality checks
 
 - Tests: `python manage.py test`
 - Django configuration: `python manage.py check`
+- Production Django checks: `python manage.py check --deploy --settings=config.settings.prod`
 - Lint and format: `pre-commit run --all-files`
 - Secret scan: included in the pre-commit hooks
 - Build CSS and React assets: `npm run build`
@@ -127,6 +140,6 @@ Production settings require `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and ema
 - [x] Cash-on-delivery payment records and staff collection workflow
 - [x] SSLCommerz hosted checkout, server-verified callbacks, retries, and high-risk payment review
 - [x] Staff-confirmed full SSLCommerz refunds with provider status reconciliation
-- [ ] CI and deployment
+- [x] CI, production container, deployment Compose configuration, and operations guidance
 
 See [curriculum coverage](docs/CURRICULUM_COVERAGE.md) for concepts demonstrated so far.
